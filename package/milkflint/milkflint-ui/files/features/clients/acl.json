@@ -2,7 +2,7 @@
 	"milkflint-clients": {
 		"description": "LinkWRT web interface: All devices first-seen store",
 		"read": {
-			"ubus": { "milkflint.devices": [ "get", "sync" ] }
+			"ubus": { "milkflint.devices": [ "get", "names", "ports", "sync" ] }
 		},
 		"write": {
 			"ubus": { "milkflint.devices": [ "sync", "forget" ] }

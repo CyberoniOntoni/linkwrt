@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const ui = fileURLToPath(new URL("../ui/", import.meta.url));
 const { chromium } = createRequire(join(ui, "package.json"))("playwright");
 const [address, out] = process.argv.slice(2);
-const base = `${address}/milkflint/`;
+const base = `${address}/linkwrt/`;
 const ids = [
   ...readFileSync(join(ui, "src/features/ids.ts"), "utf8").matchAll(
     /^ {2}'([a-z0-9-]+)',/gm,

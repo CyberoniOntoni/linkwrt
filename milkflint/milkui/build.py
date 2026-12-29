@@ -43,6 +43,8 @@ ADDRESS = "https://raw.githubusercontent.com/REFFIXX/LinkUI/apk"
 PUBLIC_KEY = HERE / "milkui.pem"
 # In this order. The files that describe each router keep its real name.
 WORDS = [
+    # the address of the pages in the browser
+    ("/linkwrt/", "/milkui/"),
     # what people read, and then what a router with MilkUI has in its settings already
     ("LinkWRT", "LinkUI"), ("flint4-home", "router-home"), ("Milkflint", "Milkui"),
     ("MilkFlint4", "MilkUI"), ("milkflint4", "milkui"), ("MILKFLINT4", "MILKUI"),
@@ -52,7 +54,7 @@ WORDS = [
 # Only for the firmware, or only for the display of the Flint 4.
 WITHOUT = {("features", "lcd-setup"), ("features", "apk-pins"), ("features", "startup", "init")}
 # Files of a feature that act by themselves: each is looked at before it goes on someone's router.
-ACTS = ("init", "uci-defaults", "uci-defaults-migrate", "uci-defaults-upgrade", "preinit", "upgrade.sh")
+ACTS = ("init", "uci-defaults", "uci-defaults-migrate", "uci-defaults-upgrade", "preinit", "upgrade.sh", "apk-hook")
 DEPENDS = """luci-base rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci rpcd-mod-rpcsys rpcd-mod-ucode cgi-io
     uhttpd uhttpd-mod-ubus uhttpd-mod-ucode ucode ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-uloop
     ucode-mod-io ucode-mod-resolv ucode-mod-nl80211 ucode-mod-socket ucode-mod-rtnl""".split()
@@ -176,6 +178,7 @@ def lay_out(work: Path, dist: Path, address: str, public_key: str) -> Path:
             ("init", f"etc/init.d/milkui-{name}", 0o755),
             ("upgrade.sh", f"lib/upgrade/milkui-{name}.sh", 0o644),
             ("cgi", f"www/cgi-bin/milkui-{name}", 0o755),
+            ("apk-hook", f"lib/apk/commit_hooks.d/milkui-{name}", 0o755),
         ):
             if (folder / file).is_file():
                 put(folder / file, root / target, mode)
@@ -223,10 +226,13 @@ def problems(root: Path) -> list[str]:
         for module in re.findall(rb"^import .* from '([a-z0-9]+)';", data, re.M):
             if module.decode() not in MODULES:
                 out.append(f"{name}: needs ucode-mod-{module.decode()}, which is not in DEPENDS")
+        # busybox's ip, of a plain OpenWrt, takes away every route when it does not know the filter after "flush"
+        if re.search(rb"^[^#\n]*\bip\b[^\n#]*\bflush\b", data, re.M) and not name.startswith("www/"):
+            out.append(f"{name}: ip … flush can take away every route")
         if name.startswith("etc/uci-defaults/") and name != "etc/uci-defaults/90-milkui":
             out.append(f"{name}: only first-start may act at the first start")
         # the switch on the side: no router of OpenWrt has a BTN_0 there, and it acts only when the page gave it a job
-        if data[:2] == b"#!" and name != "etc/rc.button/BTN_0" and not name.startswith(("etc/uci-defaults/", "etc/hotplug.d/", "usr/libexec/", "etc/init.d/", "www/cgi-bin/")):
+        if data[:2] == b"#!" and name != "etc/rc.button/BTN_0" and not name.startswith(("etc/uci-defaults/", "etc/hotplug.d/", "usr/libexec/", "etc/init.d/", "www/cgi-bin/", "lib/apk/commit_hooks.d/")):
             out.append(f"{name}: a script in an unusual place")
     for name in ("www/index.html", "www/cgi-bin/luci"):
         if (root / name).exists():
@@ -264,11 +270,27 @@ def make_source(out: Path, apk: str, key: Path, address: str, public_key: str) -
             apk_command(apk, ["mkndx", "--allow-untrusted", "--sign-key", str(key), "--output", str(out / name), *map(str, there)], {out: "rw", key.parent: "ro"})
     text = (HERE / "files/install.sh").read_text()
     room = max(p.stat().st_size for p in packages) // 1024 * 2
-    for name, value in {"SOURCE": address, "NEED": str(room), "KEY": public_key.strip()}.items():
+    same_extras(text)
+    # What it takes where nothing is compressed, with the packages that come with it: 6.7 MB on the ext4 of a PC
+    # for a package of 1.5 MB. The case "full" of tests/edge.py installs with just this much.
+    plain = room * 5 // 2
+    for name, value in {"SOURCE": address, "NEED_PLAIN": str(plain), "NEED": str(room), "KEY": public_key.strip()}.items():
         text = text.replace(f"@{name}@", value.replace("\n", "\n\t") if name == "KEY" else value)
     if left := re.search(r"@[A-Z]+@", text):
         fail(f"install.sh still has {left[0]}")
     (out / "install.sh").write_text(text)
+
+
+def same_extras(installer: str) -> None:
+    """The extras of the installer are the pages with an Install button, with the same room.
+    Not zram: it has no switch, so its Install button turns it on."""
+    plugin = (HERE.parents[1] / "package/milkflint/milkflint-ui/files/features/packages/rpcd.uc").read_text()
+    table = re.search(r"^const NEED = \{(.*?)^\};", plugin, re.M | re.S)
+    pages = {(page, mb, first) for page, first, mb in re.findall(r"'([\w-]+)': \{ packages: \[ '([\w-]+)'.*?mb: (\d+)", table[1]) if page != "zram"} if table else set()
+    here = re.search(r"^EXTRAS='(.*?)'$", installer, re.M | re.S)
+    extras = {tuple(line.split("|")[:3]) for line in here[1].splitlines()} if here else set()
+    if not pages or pages != extras:
+        fail(f"the extras of install.sh are not the Install buttons of the pages: {sorted(pages ^ extras)}")
 
 
 def pack(work: Path, root: Path, apk: str, out: Path, version: str) -> Path:
@@ -282,9 +304,15 @@ def pack(work: Path, root: Path, apk: str, out: Path, version: str) -> Path:
     start = '#!/bin/sh\n[ -s "${IPKG_INSTROOT}/lib/functions.sh" ] || exit 0\n. "${IPKG_INSTROOT}/lib/functions.sh"\nexport root="${IPKG_INSTROOT}" pkgname=milkui\n'
     # later, so that an install from a web page gets its answer first
     again = '[ -n "$root" ] || (sleep 2; /etc/init.d/uhttpd restart; killall -HUP rpcd) >/dev/null 2>&1 &\n'
+    # A power cut in the middle of an install or an update leaves files that apk takes for changes of the
+    # owner: it then puts the good ones next to them, as .apk-new, and LinkUI's services never start. These
+    # are LinkUI's own files. The settings, the key and the source stay as they are.
+    mend = "grep '^/etc/' /lib/apk/packages/milkui.list | grep -vE '^/etc/(config|apk|milkui)/' | while read -r file; do [ -f \"$file.apk-new\" ] && mv -f \"$file.apk-new\" \"$file\"; done\n"
+    # and once it is installed, the plug can go
+    again = "sync\n" + again
     scripts = {
-        "post-install": start + "add_group_and_user\ndefault_postinst\n" + again,
-        "post-upgrade": start.replace("#!/bin/sh\n", "#!/bin/sh\nexport PKG_UPGRADE=1\n") + "add_group_and_user\ndefault_postinst\n" + again,
+        "post-install": start + mend + "add_group_and_user\ndefault_postinst\n" + again,
+        "post-upgrade": start.replace("#!/bin/sh\n", "#!/bin/sh\nexport PKG_UPGRADE=1\n") + mend + "add_group_and_user\ndefault_postinst\n" + again,
         "pre-deinstall": start + "/usr/libexec/milkui/start-page remove\n/usr/libexec/milkui/firewall-log-rules remove\nrm -f /etc/sysctl.d/99-milkui-tuning.conf\ndefault_prerm\n",
         "post-deinstall": "#!/bin/sh\nrm -rf /tmp/milkui /root/milkui-* /usr/share/milkui/geoip\nrmdir /usr/share/milkui 2>/dev/null\n"
         # the timer of LuCI Access, and the two lines that fw4 took in from /usr/share/nftables.d
@@ -344,6 +372,7 @@ def self_test() -> None:
         for name, text, bad in (
             ("www/x.js", "see github.com/REFFIXX/MilkFlint4", True), ("www/x.js", "LinkWRT restarts", True), ("www/x.js", "x=/linkwrt|milk(?:flint|beryl|brume)/.test(n)", False), ("www/x.js", "get linkwrt-4.0.0", True), ("www/x.js", "The Flint 4 has", True), ("www/x.js", "LinkUI", False),
             ("usr/libexec/milkui/x", "import { connect } from 'uclient';", True), ("usr/libexec/milkui/x", "import { open } from 'fs';", False),
+            ("etc/hotplug.d/iface/10-x", "ip -4 route flush proto 99", True), ("etc/hotplug.d/iface/10-x", "# never ip route flush", False),
             ("etc/uci-defaults/91-x", "exit 0", True), ("www/cgi-bin/luci", "", True), ("etc/profile.d/x", "#!/bin/sh", True),
             ("usr/share/milkui/luci-closed.uc", "global.handle_request = 1;", True), ("usr/share/milkui/luci-closed.uc", "{%\nglobal.handle_request = 1;", False),
         ):

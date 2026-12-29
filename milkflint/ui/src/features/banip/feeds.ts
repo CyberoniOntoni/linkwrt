@@ -157,7 +157,6 @@ export const FEED_INFO: Readonly<Record<string, FeedInfo>> = {
     category: 'malware',
     text: 'Servers abuse.ch’s URLhaus saw spreading malware.',
     risk: 'low',
-    keyFrom: { name: 'abuse.ch', url: 'https://auth.abuse.ch/' },
   },
   threatfox: {
     category: 'malware',

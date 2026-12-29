@@ -2,7 +2,7 @@
 // when "Use VPN's DNS" is on (milkflint.vpn_client.use_vpn_dns '1'), devices
 // marked for the WireGuard client (wg_out) have their port-53 lookups sent to
 // a dedicated dnsmasq instance on port 5455 running as user adguardvpn. Its
-// outbound packets are marked for the tunnel (0x10000000) so they reach the
+// DNS packets have their own routing rules so they reach the
 // provider's DNS server through wg_out — and hit the kill switch if the tunnel
 // drops — while local network names (*.lan, custom DNS records, private PTR)
 // still come from the main dnsmasq on 127.0.0.1:53. Every other device, and
@@ -16,9 +16,10 @@
 // router's DNS.
 'use strict';
 
-import { readfile, writefile, mkdir } from 'fs';
+import { readfile, writefile, mkdir, open } from 'fs';
 import { connect } from 'ubus';
 import { cursor } from 'uci';
+import { active, kill_switch_on } from './vpn-dead.uc';
 
 export const VPN_DNS_PORT = 5455;
 export const VPN_USER = 'adguardvpn';
@@ -91,7 +92,7 @@ export function forwarder_running() {
 
 // Arguments for the dedicated /usr/sbin/dnsmasq instance serving VPN devices
 // on VPN_DNS_PORT as user adguardvpn; null when VPN DNS isn't active.
-export function dnsmasq_args(c) {
+export function dnsmasq_args(c, direct) {
 	if (!c)
 		c = cursor();
 	const servers = vpn_dns_servers(c);
@@ -131,7 +132,13 @@ export function dnsmasq_args(c) {
 		push(out, `--server=/${name}/${DNSMASQ_LOCAL}`);
 	});
 
-	for (let s in servers)
+	// Even if the old fallthrough is still there, the kill switch wins.
+	// Only local names and an actual fallthrough may ask the router.
+	const provider = filter(servers, (s) => {
+		const a = iptoarr(s);
+		return a && (length(a) == 4 ? a[0] != 127 : arrtoip(a) != '::1' && !match(arrtoip(a), /^::ffff:/));
+	});
+	for (let s in (direct ?? active()) && !kill_switch_on(c) ? [ DNSMASQ_LOCAL ] : provider)
 		push(out, `--server=${s}`);
 
 	if (rebind) {
@@ -167,17 +174,21 @@ export function zone_devices(c) {
 			l3[name] = i.device ?? i.ifname;
 	});
 	const devices = {};
-	const inside = [];
+	const inside = [], outside = [];
 	c.foreach('firewall', 'zone', (z) => {
 		const devs = [ ...as_list(z.device) ];
 		for (let n in as_list(z.network))
 			if (l3[n])
 				push(devs, l3[n]);
 		devices[z.name] = devs;
-		if (z.masq != '1' && z.enabled != '0')
-			for (let d in devs)
-				if (!(d in inside))
-					push(inside, d);
+		if (z.enabled == '0')
+			return;
+		const networks = as_list(z.network);
+		const internet = z.name in [ 'wan', 'wg_out' ] || 'wan' in networks || 'wan6' in networks;
+		const list = internet || z.masq == '1' || z.masq6 == '1' ? outside : inside;
+		for (let d in devs)
+			if (!(d in list))
+				push(list, d);
 	});
 	const caught = [];
 	c.foreach('firewall', 'redirect', (r) => {
@@ -187,7 +198,7 @@ export function zone_devices(c) {
 			if (!(d in caught))
 				push(caught, d);
 	});
-	return { home: sort(inside), intercept: sort(caught) };
+	return { home: sort(filter(inside, (d) => !(d in outside))), intercept: sort(caught) };
 };
 
 function vpn_uid() {
@@ -201,13 +212,13 @@ function nft_set(name, elems) {
 		'\t}\n';
 }
 
-export function ruleset(c) {
+export function ruleset(c, z, uid) {
 	if (!c)
 		c = cursor();
-	const uid = vpn_uid();
+	uid ??= vpn_uid();
 	if (uid == null || !vpn_dns_servers(c))
 		return null;
-	const z = zone_devices(c);
+	z ??= zone_devices(c);
 	const mark = `meta mark & ${VPN_MASK} == ${VPN_MARK}`;
 	return `table inet ${TABLE}\ndelete table inet ${TABLE}\n` +
 		`table inet ${TABLE} {\n` +
@@ -221,23 +232,93 @@ export function ruleset(c) {
 		'\tchain vpn_out {\n' +
 		'\t\ttype route hook output priority mangle; policy accept;\n' +
 		'\t\tfib daddr type local return\n' +
+		// Marking the packet makes the kernel look up the route again without the protocol or port.
+		`\t\tmeta skuid ${uid} meta l4proto { tcp, udp } th dport 53 accept\n` +
 		`\t\tmeta skuid ${uid} meta mark set meta mark & 0x0fffffff | ${VPN_MARK} counter comment "LinkWRT: VPN DNS lookups go out through the tunnel"\n` +
+		'\t}\n' +
+		'\tchain check_dns {\n' +
+		'\t\ttype filter hook output priority mangle + 1; policy accept;\n' +
+		`\t\tmeta skuid != ${uid} return\n` +
+		'\t\tmeta l4proto { tcp, udp } th dport 53 ip daddr 127.0.0.1 return\n' +
+		'\t\tmeta l4proto { tcp, udp } th dport 53 fib daddr type local drop\n' +
+		'\t\tmeta l4proto { tcp, udp } th dport 53 oifname @home return\n' +
+		'\t\tmeta l4proto { tcp, udp } th dport 53 oifname != "wg_out" drop\n' +
 		'\t}\n' +
 		'}\n';
 };
 
+// The local table wins. Only directly connected networks at home may
+// use main. Past them, stop at the tunnel even with the kill switch off.
+function dns_rules(home) {
+	const rtnl = require('rtnl');
+	const rt = rtnl.const, request = rtnl.request;
+	const uid = vpn_uid();
+	const lock = uid != null && open('/var/lock/milkflint-vpn-dns', 'a');
+	if (!lock || !lock.lock('x'))
+		return false;
+	let ok = true;
+	// An older ucode answers null to a change that worked and to an empty list; false is an error.
+	for (let family in [ rt.AF_INET, rt.AF_INET6 ]) {
+		const rules = request(rt.RTM_GETRULE, rt.NLM_F_DUMP, { family });
+		const routes = home ? request(rt.RTM_GETROUTE, rt.NLM_F_DUMP, { family }) ?? [] : [];
+		if (!rules || !routes) {
+			ok = false;
+			continue;
+		}
+		const wanted = {};
+		const key = (r) => `${r.priority}:${r.ip_proto}:${r.dst ?? ''}`;
+		if (home) {
+			for (let ip_proto in [ 17, 6 ]) {
+				const dns = { family, uid_range: [ uid, uid ], ip_proto, dport_range: [ 53, 53 ] };
+				const lookup = { ...dns, action: rt.FR_ACT_TO_TBL };
+				for (let r in routes)
+					if (r.table == rt.RT_TABLE_MAIN && r.type == rt.RTN_UNICAST && r.dst && !r.gateway && r.oif in home)
+						wanted[`896:${ip_proto}:${r.dst}`] = {
+							...lookup, priority: 896, dst: r.dst, table: rt.RT_TABLE_MAIN, suppress_prefixlen: 0
+						};
+				wanted[`897:${ip_proto}:`] = { ...lookup, priority: 897, table: 2100 };
+				wanted[`898:${ip_proto}:`] = { ...dns, priority: 898, action: rt.FR_ACT_UNREACHABLE };
+			}
+		}
+		for (let r in rules) {
+			if (!(r.priority in [ 896, 897, 898 ]) || r.uid_range?.[0] != uid || r.uid_range[1] != uid ||
+			    !(r.ip_proto in [ 17, 6 ]) || r.dport_range?.[0] != 53 || r.dport_range[1] != 53)
+				continue;
+			const want = wanted[key(r)];
+			if (want && want.action == r.action && (want.table ?? 0) == r.table &&
+			    (want.suppress_prefixlen ?? -1) == r.suppress_prefixlen)
+				delete wanted[key(r)];
+			else if (request(rt.RTM_DELRULE, rt.NLM_F_ACK, r) === false)
+				ok = false;
+		}
+		for (let rule in values(wanted))
+			if (request(rt.RTM_NEWRULE, rt.NLM_F_CREATE | rt.NLM_F_EXCL | rt.NLM_F_ACK, rule) === false)
+				ok = false;
+	}
+	lock.close();
+	return ok;
+}
+
 export function clear_nft() {
 	system(`nft delete table inet ${TABLE} 2>/dev/null`);
+	dns_rules(null);
 };
 
 export function apply_nft(c) {
-	const text = ruleset(c);
-	if (!text) {
+	c ??= cursor();
+	if (!vpn_dns_servers(c)) {
 		clear_nft();
 		return false;
 	}
+	const z = zone_devices(c);
+	const text = ruleset(c, z);
 	mkdir('/var/run/milkflint', 0o755);
 	const f = '/var/run/milkflint/vpn-dns.nft';
-	writefile(f, text);
-	return system(`nft -f ${f}`) == 0;
+	// Keep the redirect in place even when the forwarder cannot start.
+	if (text && writefile(f, text) && system(`nft -f ${f}`) == 0)
+		return dns_rules(z.home);
+	// Even on the first start a failed load must not leave the router's DNS open.
+	system(`nft 'table inet ${TABLE} { chain closed { type filter hook prerouting priority mangle + 1; ` +
+		`meta mark & ${VPN_MASK} == ${VPN_MARK} meta l4proto { tcp, udp } th dport 53 drop; }; }'`);
+	return false;
 };

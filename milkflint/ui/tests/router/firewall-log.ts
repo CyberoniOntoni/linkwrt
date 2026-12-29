@@ -66,6 +66,18 @@ test('on: a packet from the internet that the firewall drops is seen, and one th
   assert.ok(router.online('laptop'));
 });
 
+test('UDP to the router is seen, and what goes to its whole network is not', () => {
+  router.sh('ip -n internet route replace 224.0.0.0/4 dev eth0');
+  const ask = (address: string): number => {
+    const before = seen();
+    router.sh(`ip netns exec internet nslookup -timeout=1 -retry=1 example.com ${address} >/dev/null 2>&1 || true`);
+    return seen() - before;
+  };
+  assert.ok(ask('203.0.113.2') > 0, 'to the router');
+  // all devices of the network, the router too
+  assert.equal(ask('224.0.0.1'), 0, 'to everybody');
+});
+
 test('the page shows the line', async () => {
   router.sh(
     "logger -p kern.info -t kernel 'INFRA_PORT_BLOCK: IN=wan0 OUT= SRC=198.51.100.80 DST=203.0.113.2 LEN=60 PROTO=TCP SPT=4242 DPT=3389 SYN'",

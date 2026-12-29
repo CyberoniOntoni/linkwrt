@@ -990,7 +990,9 @@ export function RemoteAccessPage(): ReactElement {
                             }}
                           />
                           {!data.amneziawg && !disguised && (
-                            <p className="text-sm text-muted-foreground">This firmware doesn’t have AmneziaWG.</p>
+                            <p className="text-sm text-muted-foreground">
+                              This router doesn’t have AmneziaWG. WireGuard works without it.
+                            </p>
                           )}
                           {disguised && (
                             <Note tone="warning" icon={<TriangleAlertIcon />}>

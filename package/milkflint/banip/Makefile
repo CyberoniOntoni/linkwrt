@@ -2,7 +2,7 @@
 # Copyright (c) 2018-2026 Dirk Brenken (dev@brenken.org)
 # This is free software, licensed under the GNU General Public License v3.
 #
-# LinkWRT: the packages feed's banIP 2.0.1-2 (commit e79b796), with
+# LinkWRT: the packages feed's banIP 2.0.1-6 (commit fc54c67dce), with
 # one addition: f_allwan in banip-functions.sh finds every internet line, not
 # only the first.
 # What LinkWRT adds is in milkflint-ui, features/banip. The service of
@@ -12,7 +12,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=banip
 PKG_VERSION:=2.0.1
-PKG_RELEASE:=3
+PKG_RELEASE:=6
 PKG_LICENSE:=GPL-3.0-or-later
 PKG_MAINTAINER:=Dirk Brenken <dev@brenken.org>
 

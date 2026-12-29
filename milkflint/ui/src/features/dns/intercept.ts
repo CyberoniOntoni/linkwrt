@@ -9,7 +9,7 @@
 // DNS through to the router.
 import { bool, type Change, type Section } from '@/lib/api/uci';
 import { SERVER } from '../remote-access/sections';
-import { GUEST_IDS, type GuestId, isGuestNetwork } from '../wifi-guest/guest';
+import { defaultGuestLabel, GUEST_IDS, type GuestId, isGuestNetwork } from '../wifi-guest/guest';
 
 /** The home network's (its old name, kept so the switch reads what's there). */
 export const INTERCEPT = 'milkflint_dns_intercept';
@@ -25,6 +25,14 @@ export function isInterceptZone(name: string | undefined): name is InterceptZone
 /** milkflint_dns_intercept, milkflint_dns_intercept_guest2, milkflint_dns_intercept_vlan44… */
 export function interceptSection(zone: InterceptZone): string {
   return zone === 'lan' ? INTERCEPT : `${INTERCEPT}_${zone}`;
+}
+
+/** What the DNS page calls a zone: the home network, Guest network 2, Remote access, VLAN 44. */
+export function interceptPlace(zone: InterceptZone): string {
+  if (zone === 'lan') return 'the home network';
+  if (zone === SERVER) return 'Remote access';
+  if (/^vlan\d{1,4}$/.test(zone)) return `VLAN ${zone.slice(4)}`;
+  return isGuestNetwork(zone) ? defaultGuestLabel(zone) : zone;
 }
 
 /** Every built-in section name an intercept can have (custom VLANs match via isInterceptSection). */

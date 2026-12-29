@@ -39,16 +39,18 @@ export function wan_zone() {
 	return has ?? named;
 };
 
-// One address can only write so many lines a minute, or a scan would fill the log.
+// One address can only write so many lines a minute, or a scan would fill the log. UDP only when it
+// is sent to this router: broadcasts are devices that announce themselves to their whole network.
 function rules(base, s) {
 	const list = join(', ', PORTS);
 	let out = '';
 	for (let family in s.ipv6 ? [ 'ip', 'ip6' ] : [ 'ip' ])
 		for (let proto in [ 'tcp flags & (fin|syn|rst|ack) == syn tcp', 'udp' ]) {
+			const to = proto == 'udp' ? ' meta pkttype host' : '';
 			const name = `${base}_${family}_${substr(proto, 0, 3)}`;
-			out += `${proto} dport { ${list} } meter ${name} { ${family} saddr timeout 2m limit rate 30/minute burst 15 packets } counter log prefix "INFRA_PORT_BLOCK: " level info\n`;
+			out += `${proto} dport { ${list} }${to} meter ${name} { ${family} saddr timeout 2m limit rate 30/minute burst 15 packets } counter log prefix "INFRA_PORT_BLOCK: " level info\n`;
 			if (s.other)
-				out += `${proto} dport != { ${list} } meter ${name}_o { ${family} saddr timeout 2m limit rate 2/minute burst 5 packets } counter log prefix "INFRA_PORT_OTHER: " level info\n`;
+				out += `${proto} dport != { ${list} }${to} meter ${name}_o { ${family} saddr timeout 2m limit rate 2/minute burst 5 packets } counter log prefix "INFRA_PORT_OTHER: " level info\n`;
 		}
 	return out;
 }

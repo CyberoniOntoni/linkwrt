@@ -3,7 +3,8 @@
 // the settings, and packages-restore installs them again.
 'use strict';
 
-import { basename, glob, mkdir, readfile, rename, stat, unlink, writefile } from 'fs';
+import { basename, glob, mkdir, popen, readfile, readlink, rename, stat, unlink, writefile } from 'fs';
+import { statvfs } from '/usr/libexec/milkflint/disk-space.uc';
 
 const DIR = '/etc/milkflint';
 export const LIST = `${DIR}/packages-added`;
@@ -13,6 +14,7 @@ export const FAILED = `${DIR}/packages-failed`;
 // again: <name>-<fingerprint>.apk. apk notes the same fingerprint in its world,
 // so a copy of another version is not mistaken for this one.
 export const COPIES = `${DIR}/packages`;
+export const MAX_FILE = 64 * 1024 * 1024;
 const COPY = /^([A-Za-z0-9][A-Za-z0-9._+-]*)-([0-9a-f]{40})\.apk$/s;
 
 const NAME = /^([A-Za-z0-9][A-Za-z0-9._+-]*)(@[A-Za-z0-9._-]+)?(.*)$/s;
@@ -115,6 +117,31 @@ export function clean(root) {
 			unlink(c.path);
 };
 
+// Name, version and fingerprint of a package file, or null. The first lines
+// have them; the list of its files, which can be long, comes after.
+export function read_file(path) {
+	const p = popen(`apk adbdump -- '${replace(path, "'", "'\\''")}' 2>/dev/null`, 'r');
+	if (!p)
+		return null;
+	const out = {};
+	for (let i = 0; i < 200; i++) {
+		const line = p.read('line');
+		if (!line || index(line, 'paths:') == 0)
+			break;
+		const m = match(line, /^  (name|version|hashes): ([^ \n]+)\n?$/s);
+		if (m && out[m[1]] == null)
+			out[m[1]] = m[2];
+	}
+	p.close();
+	return match(out.name ?? '', /^[A-Za-z0-9][A-Za-z0-9._+-]*$/s) && match(out.hashes ?? '', /^[0-9a-f]{40}$/s) ? out : null;
+};
+
+// A copy must not fill the storage that the settings are on.
+export function has_room(size) {
+	const fs = statvfs('/etc');
+	return (fs ? fs.bavail * fs.frsize : 0) > size + 8 * 1024 * 1024;
+};
+
 // Keeps the file that a package was just installed from.
 export function keep_copy(name, print, from) {
 	const path = copy_path(name, print);
@@ -126,6 +153,32 @@ export function keep_copy(name, print, from) {
 	}
 	clean();
 	return stat(path) != null;
+};
+
+// After an `apk add` somewhere else, by hand or by the installer of a program:
+// the files on its command line, of which there is no copy yet. `pid` is apk.
+export function keep_from(pid) {
+	const missing = {};
+	for (let p in added())
+		if (p.file && !p.print && index(p.name, 'kmod-') != 0)
+			missing[p.name] = true;
+	if (!length(missing))
+		return [];
+	const out = [];
+	const cwd = readlink(`/proc/${pid}/cwd`) ?? '/';
+	for (let arg in split(readfile(`/proc/${pid}/cmdline`) ?? '', '\0')) {
+		if (!match(arg, /\.apk$/s))
+			continue;
+		const path = substr(arg, 0, 1) == '/' ? arg : `${cwd}/${arg}`;
+		const at = stat(path);
+		if (at?.type != 'file' || at.size > MAX_FILE || !has_room(at.size))
+			continue;
+		const file = read_file(path);
+		// the copy counts only when apk's world has this very fingerprint
+		if (file && missing[file.name] && keep_copy(file.name, file.hashes, path))
+			push(out, file.name);
+	}
+	return out;
 };
 
 // Run by sysupgrade, before an upgrade and for every backup. Returns the files

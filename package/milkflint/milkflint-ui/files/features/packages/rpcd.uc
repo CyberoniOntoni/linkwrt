@@ -15,7 +15,6 @@ const MAX_OUTPUT = 8000;
 const MAX_RESULTS = 80;
 // The page uploads a package here.
 const UPLOAD = '/tmp/milkflint-package.apk';
-const MAX_FILE = 64 * 1024 * 1024;
 
 // Packages essential to the router/UI/SSH/LCD that must never be removed or
 // overwritten from public snapshot feeds via this UI.
@@ -94,6 +93,9 @@ const ADDON = access('/usr/share/milkflint/addon') == true;
 // has a switch, so it waits for that.
 // the same choices as in our firmware: without them its flood limits count for the whole home
 const BANIP_THEN = '/usr/libexec/milkflint/banip-defaults';
+// Issue 151: mwan3's own config sends IPv6 through "balanced" with the IPv6 lines off, and refuses what
+// a policy has no line for: with Multi-WAN on, IPv6 stopped for the whole home. Only while it is new.
+const MWAN3_THEN = "[ -n \"$(uci -q get mwan3.balanced.last_resort)\" ] || { uci set mwan3.balanced.last_resort=default && uci commit mwan3; }";
 const NEED = {
 	'adguardhome': { packages: [ 'adguardhome' ], mb: 40, off: 'adguardhome' },
 	'banip': { packages: [ 'banip' ], mb: 3, off: 'banip', then: BANIP_THEN },
@@ -102,7 +104,8 @@ const NEED = {
 	'zram': { packages: [ 'zram-swap' ], mb: 1 },
 	'dns': { packages: [ 'dnsproxy' ], mb: 14, off: 'dnsproxy' },
 	'iphone': { packages: [ 'kmod-usb-net-ipheth', 'usbmuxd' ], mb: 10 },
-	'mwan3': { packages: [ 'mwan3' ], mb: 2, off: 'mwan3' },
+	'mwan3': { packages: [ 'mwan3' ], mb: 2, off: 'mwan3', then: MWAN3_THEN },
+	'speed-limit': { packages: [ 'kmod-sched-flower', 'kmod-sched-act-police', 'tc-tiny' ], mb: 1 },
 	'sqm': { packages: [ 'sqm-scripts' ], mb: 2 },
 	'tailscale': { packages: [ 'tailscale' ], mb: 40, off: 'tailscale' },
 	'upnp': { packages: [ 'miniupnpd-nftables' ], mb: 2, off: 'miniupnpd' },
@@ -213,7 +216,7 @@ function search_packages(query) {
 	const installed = {};
 	for (let p in read_installed())
 		installed[p.name] = p;
-	const r = run_apk(`apk search -v -d -- ${sh_quote(q)}`, 20, true);
+	const r = run_apk(`apk --timeout 15 search -v -d -- ${sh_quote(q)}`, 20, true);
 	if (!r.ok && r.output == '')
 		return { error: 'Could not search packages.', results: [] };
 	const out = [];
@@ -247,45 +250,23 @@ function search_packages(query) {
 	return { results: sort(out, (a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0) };
 }
 
-// Name, version and fingerprint of a package file, or null. The first lines
-// have them; the list of its files, which can be long, comes after.
-function read_file(path) {
-	const p = popen(`apk adbdump -- ${sh_quote(path)} 2>/dev/null`, 'r');
-	if (!p)
-		return null;
-	const out = {};
-	for (let i = 0; i < 200; i++) {
-		const line = p.read('line');
-		if (!line || index(line, 'paths:') == 0)
-			break;
-		const m = match(line, /^  (name|version|hashes): ([^ \n]+)\n?$/s);
-		if (m && out[m[1]] == null)
-			out[m[1]] = m[2];
-	}
-	p.close();
-	return valid_pkg(out.name) && match(out.hashes ?? '', /^[0-9a-f]{40}$/s) ? out : null;
-}
-
 function install_file() {
 	const size = stat(UPLOAD)?.size;
 	if (!size)
 		return { ok: false, output: 'The file did not arrive. Try again.' };
-	if (size > MAX_FILE)
+	if (size > kept.MAX_FILE)
 		return { ok: false, output: 'That file is too big for a package.' };
-	const file = read_file(UPLOAD);
+	const file = kept.read_file(UPLOAD);
 	if (!file)
 		return { ok: false, output: 'This is not a package for this router. It needs an .apk file for OpenWrt 25.12 or later; an .ipk file is for older versions.' };
 	if (is_kmod(file.name))
 		return { ok: false, output: 'Blocked: a kernel module only works with the firmware it was made for.' };
 	if (is_protected(file.name) || read_pins()[file.name] != null)
 		return { ok: false, output: `Blocked: ${file.name} is part of the firmware.` };
-	const r = run_apk(`apk add --allow-untrusted -- ${UPLOAD}`, 180);
+	const r = run_apk(`apk --timeout 15 add --allow-untrusted -- ${UPLOAD}`, 180);
 	if (!r.ok)
 		return { ...r, name: file.name };
-	const fs = statvfs('/etc');
-	const room = fs ? fs.bavail * fs.frsize : 0;
-	const kept_copy = room > size + 8 * 1024 * 1024 && kept.keep_copy(file.name, file.hashes, UPLOAD);
-	return { ...r, name: file.name, version: file.version, copy: kept_copy };
+	return { ...r, name: file.name, version: file.version, copy: kept.has_room(size) && kept.keep_copy(file.name, file.hashes, UPLOAD) };
 }
 
 // What an upgrade does with the packages someone added.
@@ -339,7 +320,7 @@ return {
 		},
 		update: {
 			call: function() {
-				return run_apk('apk update', 60);
+				return run_apk('apk --timeout 15 update', 60);
 			}
 		},
 		install: {
@@ -364,11 +345,20 @@ return {
 						ok: false,
 						output: `${name} is pinned to LinkWRT’s built-in version (${pins[name]}).`
 					};
-				return run_apk(`apk add -- ${sh_quote(name)}`, 60);
+				return run_apk(`apk --timeout 15 add -- ${sh_quote(name)}`, 60);
 			}
 		},
 		need_status: {
 			call: need_status
+		},
+		// for a page that can't tell by itself if its packages are there
+		need_there: {
+			args: { page: '' },
+			call: function(req) {
+				const page = req.args.page;
+				const what = type(page) == 'string' && exists(NEED, page) ? NEED[page] : null;
+				return { there: what != null && !length(filter(what.packages, (name) => !access(`/lib/apk/packages/${name}.list`))) };
+			}
 		},
 		need: {
 			args: { page: '' },
@@ -385,14 +375,18 @@ return {
 					return { ...need_status(), error: `There is ${room} MB free on the router, and this needs about ${what.mb} MB.` };
 				unlink(NEED_STATE);
 				writefile(NEED_STATE + '.page', page);
-				const off = (what.off ? ` && { /etc/init.d/${what.off} stop; /etc/init.d/${what.off} disable; true; }` : '') + (what.then ? ` && { ${what.then} >/dev/null 2>&1; true; }` : '');
+				// also after a failure: the program itself can be there already, and it must not run by itself
+				const off = what.off ? `; r=$?; [ ! -x /etc/init.d/${what.off} ] || { /etc/init.d/${what.off} stop; /etc/init.d/${what.off} disable; }; [ $r = 0 ]` : '';
+				const then = (what.then ? ` && { ${what.then} >/dev/null 2>&1; true; }` : '');
 				const log = NEED_STATE + '.log';
 				// the internet can be away for a moment, for example after a save of a network page: three tries
-				const add = `apk --wait 60 update >${log} 2>&1; apk --wait 60 add ${join(' ', what.packages)} >${log} 2>&1`;
+				// `add` gets a list that is missing or old by itself, so only another try gets them all anew. A
+				// source of the owner that is gone holds up each step for the whole timeout.
+				const add = `[ $r = 0 ] || apk --timeout 15 --wait 60 update >${log} 2>&1; apk --timeout 15 --wait 60 add ${join(' ', what.packages)} >${log} 2>&1`;
 				const away = `grep -qE 'wget: exited|unexpected end of file|temporary error|no such package' ${log}`;
-				const tries = `r=1; for wait in 10 20 0; do ${add}; r=$?; [ $r = 0 ] && break; ${away} || break; sleep $wait; done; [ $r = 0 ]`;
+				const tries = `r=0; for wait in 10 20 0; do ${add}; r=$?; [ $r = 0 ] && break; ${away} || break; sleep $wait; done; [ $r = 0 ]`;
 				const failed = `{ ! ${away} || echo 'Your router could not download the packages from OpenWrt. Check that its internet works, then try again.'; tail -c 700 ${log}; } >${NEED_STATE}`;
-				system(`(if ${tries}${off}; then echo ok >${NEED_STATE}; else ${failed}; fi; rm -f ${log}) </dev/null >/dev/null 2>&1 & echo $! > ${NEED_STATE}.pid`);
+				system(`(if ${tries}${off}${then}; then echo ok >${NEED_STATE}; else ${failed}; fi; rm -f ${log}) </dev/null >/dev/null 2>&1 & echo $! > ${NEED_STATE}.pid`);
 				return need_status();
 			}
 		},

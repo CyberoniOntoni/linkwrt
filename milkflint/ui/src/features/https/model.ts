@@ -60,7 +60,7 @@ export function portOf(listen: string): number | undefined {
 export function pageUrl(protocol: 'http' | 'https', host: string, listen: readonly string[]): string {
   const port = listen.map(portOf).find((p) => p !== undefined);
   const standard = protocol === 'https' ? 443 : 80;
-  return `${protocol}://${host}${port === undefined || port === standard ? '' : `:${String(port)}`}/milkflint/#/https`;
+  return `${protocol}://${host}${port === undefined || port === standard ? '' : `:${String(port)}`}/linkwrt/#/https`;
 }
 
 /**

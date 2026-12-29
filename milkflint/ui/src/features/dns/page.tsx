@@ -52,7 +52,15 @@ import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
 import { homeDhcp, LAN_SERVER_RULE, loops, readDeviceDns, routerFirst, splitAddresses, usesOwnDns } from './device-dns';
-import { INTERCEPT, type InterceptZone, isInterceptSection, isInterceptZone, interceptOn, interceptSection } from './intercept';
+import {
+  INTERCEPT,
+  type InterceptZone,
+  isInterceptSection,
+  isInterceptZone,
+  interceptOn,
+  interceptPlace,
+  interceptSection,
+} from './intercept';
 import {
   backupPick,
   backupUseOf,
@@ -390,11 +398,12 @@ export function DnsPage(): ReactElement {
   const errors = form === undefined || data === undefined ? { form: {}, records: {} } : validate(form, data);
   const invalid = Object.keys(errors.form).length > 0 || Object.keys(errors.records).length > 0;
   // on, but a guest network has no redirect of its own yet (made before the switch covered them)
-  const uncovered =
-    form?.intercept === true &&
-    !form.devices.own &&
-    data?.form.intercept === true &&
-    data.interceptZones.some((z) => !data.intercepts.some((x) => x.section === interceptSection(z) && x.enabled));
+  const catching = form?.intercept === true && !form.devices.own && data?.form.intercept === true;
+  const uncovered = catching && data.interceptZones.some((z) => !data.intercepts.some((x) => x.section === interceptSection(z)));
+  // turned off by a person under Port Forwards: their choice, so it is said and left alone
+  const leftOut = catching
+    ? data.interceptZones.filter((z) => data.intercepts.some((x) => x.section === interceptSection(z) && !x.enabled))
+    : [];
   const dirty = (edit !== undefined && JSON.stringify(edit) !== JSON.stringify(data?.form)) || uncovered;
 
   // the main server's provider: a backup from it swaps places with the old main one; with one
@@ -829,6 +838,15 @@ export function DnsPage(): ReactElement {
                         )}
                         {uncovered && (
                           <p className="text-xs text-muted-foreground">Not on every network yet. Save to add it there.</p>
+                        )}
+                        {leftOut.length > 0 && (
+                          <p className="text-xs text-muted-foreground">
+                            Off for {leftOut.map(interceptPlace).join(', ')}, because its rule is turned off under{' '}
+                            <a href={href('port-forwards')} className="link">
+                              Port Forwards
+                            </a>
+                            .
+                          </p>
                         )}
                       </Field>
                       <Field

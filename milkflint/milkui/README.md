@@ -17,6 +17,7 @@ router that has MilkUI updates in place. What people read says LinkUI.
 | `milkui.pem` | The public key of the source. The private one is only on the owner's PC. |
 | `reviewed.txt` | Each script of a feature that acts by itself, and what it means on someone's own router. |
 | `tests/run.py` | Puts the package on a plain OpenWrt in QEMU and compares the whole router before and after. |
+| `tests/edge.py` | The odd routers: another port, nginx, a power cut, a full disk, two installers at once, a dead source, and more. On a PC, a router with an overlay (`--machine squash`), or an ARM one. |
 
 After a release, `python3 milkflint/milkui/tests/run.py - --part live` installs what people get now, with the line of the README, from the internet.
 

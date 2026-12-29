@@ -27,7 +27,6 @@ import {
   deleteInterfaceChanges,
   type DeviceDraft,
   deviceDraftFromRow,
-  deviceKindLabel,
   type DeviceRow,
   deviceToChanges,
   type InterfaceDraft,
@@ -67,7 +66,7 @@ export function NetworkDevicesPage(): ReactElement {
   const { state, apply } = useApply(onApplied);
   const applying = state.phase === 'applying';
 
-  const devices = data === undefined ? [] : mergeDevices(data.sections, data.devices);
+  const devices = data === undefined ? [] : mergeDevices(data.sections, data.devices, data.interfaces, data.wireless);
   const interfaces = data === undefined ? [] : mergeInterfaces(data.sections, data.interfaces);
   const names = data?.names ?? {};
   const existingDeviceNames = new Set(devices.map((d) => d.name));
@@ -224,7 +223,7 @@ export function NetworkDevicesPage(): ReactElement {
                               <span className="font-mono text-sm font-medium">{row.name}</span>
                               {names[row.name] !== undefined && <span className="text-xs">{names[row.name]}</span>}
                               <span className="text-xs text-muted-foreground">
-                                {deviceKindLabel(row.uciType)}
+                                {row.label}
                                 {row.ports.length > 0 ? ` · ${row.ports.join(', ')}` : ''}
                               </span>
                             </div>

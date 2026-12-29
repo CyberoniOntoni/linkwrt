@@ -228,7 +228,7 @@ function on_banip(t, level, msg) {
 		run_result(m[1], 'unknown');
 	else if ((m = match(msg, /^skip feed '([^']+)' in allowlistonly mode/)))
 		run_result(m[1], 'skipped');
-	// a list whose address needs a personal key (urlhaus: abuse.ch's) and none is set
+	// a list whose address needs a personal key (threatfox: abuse.ch's) and none is set
 	else if ((m = match(msg, /^skip feed '([^']+)', no valid auth-key set/)))
 		run_result(m[1], 'nokey');
 	else if ((m = match(msg, /^add IP( range)? '([^']+)' \((.*)\) to (blocklist\.v[46])/))) {

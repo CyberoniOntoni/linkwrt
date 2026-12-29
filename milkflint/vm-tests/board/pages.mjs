@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const ui = resolve(dirname(fileURLToPath(import.meta.url)), '../../ui');
 const { chromium } = createRequire(`${ui}/package.json`)('playwright');
 const [folder, number, only] = process.argv.slice(2);
-const base = `http://127.0.0.1:810${number}/milkflint/`;
+const base = `http://127.0.0.1:810${number}/linkwrt/`;
 let failed = 0;
 const check = (what, good, more = '') => {
   console.log(`${good ? 'ok' : 'not ok'} - ${what}${!good && more ? `\n    ${String(more).slice(0, 900)}` : ''}`);

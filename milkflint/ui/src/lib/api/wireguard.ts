@@ -35,6 +35,7 @@ const clientSchema = z.object({
   handshake_age: z.number().nullable(),
   profile: z.string().nullable(),
   fallthrough: z.boolean().optional(),
+  can_check: z.boolean().optional(),
 });
 
 const statusSchema = z.object({

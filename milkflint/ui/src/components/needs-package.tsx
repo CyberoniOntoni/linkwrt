@@ -7,22 +7,9 @@ import { z } from 'zod';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ADDON } from '@/lib/product';
+import type { NeedPage } from '@/lib/packages-there';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
-
-export type NeedPage =
-  | 'adguardhome'
-  | 'banip'
-  | 'data-statistics'
-  | 'dns'
-  | 'dynamic-dns'
-  | 'iphone'
-  | 'mwan3'
-  | 'sqm'
-  | 'tailscale'
-  | 'upnp'
-  | 'wireguard'
-  | 'zram';
 
 const statusSchema = z.object({ busy: z.boolean(), page: z.string(), ok: z.boolean(), error: z.string() });
 type Status = z.output<typeof statusSchema>;

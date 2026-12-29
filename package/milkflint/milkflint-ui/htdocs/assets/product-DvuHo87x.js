@@ -1,0 +1,1 @@
+var e={BASE_URL:`/linkwrt/`,DEV:!1,MODE:`production`,PROD:!0,SSR:!1}.VITE_ADDON===`1`,t=`https://firmware-selector.openwrt.org/`,n=new Set(typeof document>`u`?[]:(document.documentElement.dataset.lacks??``).split(` `));export{n,t as r,e as t};

@@ -7,7 +7,7 @@
  */
 import { chromium } from 'playwright';
 
-const BASE = process.env.MILKFLINT_UI ?? 'http://127.0.0.1:5288/milkflint/';
+const BASE = process.env.MILKFLINT_UI ?? 'http://127.0.0.1:5288/linkwrt/';
 const featureIds = [
   'dashboard',
   'internet',

@@ -147,7 +147,7 @@ export function LuciAccessPage(): ReactElement {
         setLocalStatus(after);
         setNotice(
           next === 'luci'
-            ? 'The router’s address opens LuCI. LinkWRT stays at /milkflint/.'
+            ? 'The router’s address opens LuCI. LinkWRT stays at /linkwrt/.'
             : 'The router’s address opens LinkWRT, and LuCI opens from this page.',
         );
       }
@@ -217,7 +217,7 @@ export function LuciAccessPage(): ReactElement {
                       id="luci-start"
                       label="Start page"
                       {...explain(
-                        'What opens at the router’s address. If you choose LuCI, both stay open all the time and LinkWRT is at /milkflint/. The web server restarts. LuCI stays installed either way.',
+                        'What opens at the router’s address. If you choose LuCI, both stay open all the time and LinkWRT is at /linkwrt/. The web server restarts. LuCI stays installed either way.',
                         ['milkflint.luci.start', 'uhttpd.main.index_page'],
                       )}
                     >

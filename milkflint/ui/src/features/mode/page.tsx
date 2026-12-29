@@ -39,7 +39,18 @@ import { errorMessage } from '@/lib/utils';
 import { Answer, AnswerCell, ChoiceCards, Figure, GoLink } from '@/components/page-kit';
 import { MoreSettings } from '@/components/more-settings';
 import { bridgeOffloadChange, getModeStatus, type LastSwitch, type ModeStatus, switchMode } from './api';
-import { addressText, type ApForm, apAddress, initialForm, modeName, netmaskOf, prefixes, toRequest, validate } from './model';
+import {
+  addressText,
+  type ApForm,
+  apAddress,
+  goingBack,
+  initialForm,
+  modeName,
+  netmaskOf,
+  prefixes,
+  toRequest,
+  validate,
+} from './model';
 import { BridgeField, ChangeItem, ModeChoice } from './parts';
 
 const POLL_MS = 2000;
@@ -131,6 +142,7 @@ function ToAccessPoint({
   };
   const port = status.wan_port ?? 'WAN';
   const network = status.uplink?.up === true ? addressText(status.uplink) : undefined;
+  const back = goingBack(status.uplink, status.lan_now?.ipaddr ?? status.lan.ipaddr, form);
   return (
     <Card>
       <CardHeading title="Switch to access point mode" description="Your other settings stay for when you switch back." />
@@ -264,10 +276,35 @@ function ToAccessPoint({
             </ChangeItem>
             <ChangeItem icon={WifiIcon}>Your Wi-Fi networks keep their names and passwords.</ChangeItem>
             <ChangeItem icon={Undo2Icon}>
-              If LinkWRT can’t reach your main router within two minutes, it goes back to router mode by itself.
+              If LinkWRT can’t reach your main router within two minutes, it goes back to router mode
+              {back.address !== undefined && (
+                <>
+                  {' '}
+                  at <span className="font-mono">{back.address}</span>
+                </>
+              )}{' '}
+              by itself.
             </ChangeItem>
           </ul>
         </section>
+        {back.missing && (
+          <Alert variant="warning">
+            <TriangleAlertIcon />
+            <AlertTitle>No main router on the WAN port</AlertTitle>
+            <AlertDescription>
+              <span>
+                Connect your main router first. Without it, LinkWRT goes back to router mode after two minutes.
+                {back.clash && (
+                  <>
+                    {' '}
+                    It is then at <span className="font-mono">{back.address}</span> again, the address of your main router too,
+                    and you can’t open it on that network.
+                  </>
+                )}
+              </span>
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="-mt-3">
           <MoreSettings summary={form.bridgeOffload && status.bridge_offload_available ? 'faster bridging on' : undefined}>
             <BridgeField

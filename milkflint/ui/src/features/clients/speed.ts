@@ -25,7 +25,7 @@ export function formatLiveSpeed(
   return undefined;
 }
 
-/** Prefer live traffic; else the Wi-Fi link rate (negotiated, not traffic). */
+/** Prefer live traffic; else the link rate (negotiated, not traffic). */
 export function displaySpeed(opts: {
   down: number | undefined;
   up: number | undefined;

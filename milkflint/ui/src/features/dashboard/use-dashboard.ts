@@ -35,7 +35,7 @@ import {
 import { getMeshLinks } from '../clients/mesh';
 import { deviceName } from '../clients/model';
 import { directionsOf, type DirectionSummary, summarize } from '../sqm/cake';
-import { larger, sumKnown, wiredDevices } from './model';
+import { larger, radioOff, sumKnown, wiredDevices } from './model';
 import { type Port, portList, portsOf, portUnder } from './ports';
 
 export const POLL_MS = 2000;
@@ -280,7 +280,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
           // on when a network broadcasts: a radio with none on (a fresh install) is up all the same,
           // and a network hostapd couldn't start has no link
           up: r.up && [...mine, ...mlo].some((l) => devices[l.ifname]?.carrier === true),
-          off: (r.interfaces ?? []).length === 0,
+          off: radioOff(r),
           band: bandOf(iw?.frequency) ?? bandName(r.config?.band),
           channel: iw?.channel,
           htmode: iw?.htmode ?? r.config?.htmode,

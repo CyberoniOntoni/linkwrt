@@ -65,6 +65,7 @@ jobs:
           - devices
           - firewall-log
           - firewall
+          - phone-backup
           - second-port
           - vlans
           - vpn-client

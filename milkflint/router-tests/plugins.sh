@@ -62,6 +62,10 @@ rm -f $backup /tmp/whole.tar.gz
 # a VPN profile keeps AmneziaWG's fields, and refuses what could be a command
 profiles=/etc/milkflint/vpn-profiles.json
 [ ! -f $profiles ] || mv $profiles /tmp/profiles.kept
+case "$(ubus call milkflint.vpn profiles)" in
+*'"profiles": ['*']'*) ;;
+*) echo "not ok - no VPN file should give an empty list"; failed=1 ;;
+esac
 profile() {
 	ubus call milkflint.vpn set_profiles '{"active":"a","profiles":[{"id":"a","name":"A","private_key":"","addresses":[],"mtu":"","public_key":"","preshared_key":"","endpoint_host":"nl.example.com","endpoint_port":"51820","keepalive":"25","dns":[],"disguise":{"awg_i1":"'"$1"'"}}]}' 2>&1
 }
@@ -73,6 +77,27 @@ case "$(profile '$(reboot)')" in
 *'"error"'*) ;;
 *) echo "not ok - a VPN profile took a bad AmneziaWG field"; failed=1 ;;
 esac
+printf '%s' '{"profiles":[{"id":"a","name":"A"},{},{"id":"a","name":"Duplicate"},{"id":"b","name":"B"}]}' > "$profiles"
+case "$(ubus call milkflint.vpn profiles)" in
+*Duplicate*) echo "not ok - a duplicate VPN profile was kept"; failed=1 ;;
+*'"name": "A"'*'"name": "B"'*) ;;
+*) echo "not ok - a bad VPN profile hid the good ones"; failed=1 ;;
+esac
+for damaged in '{' '{}'; do
+	printf '%s\n' "$damaged" > "$profiles"
+	cp "$profiles" /tmp/profiles.expected
+	case "$(ubus call milkflint.vpn profiles)" in
+	*'"profiles": ['*']'*) ;;
+	*) echo "not ok - a damaged VPN file stopped recovery"; failed=1 ;;
+	esac
+	case "$(profile '<b 0xc0ff><r 16>')" in
+	*'"name": "A"'*) ;;
+	*) echo "not ok - a VPN profile could not be saved after recovery"; failed=1 ;;
+	esac
+	cmp -s /tmp/profiles.expected "$profiles.damaged" && [ "$(ls -l "$profiles.damaged" | cut -c1-10)" = -rw------- ] ||
+		{ echo "not ok - the damaged VPN file was not kept as it was"; failed=1; }
+	rm -f "$profiles.damaged" /tmp/profiles.expected
+done
 rm -f $profiles
 [ ! -f /tmp/profiles.kept ] || mv /tmp/profiles.kept $profiles
 

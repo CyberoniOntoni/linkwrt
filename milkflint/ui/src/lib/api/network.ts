@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { type DevicePort, getDevice } from '@/lib/device';
+import { routerModeNow } from '@/lib/router-mode';
 import { call } from '@/lib/ubus';
 
 const address = z.object({ address: z.string(), mask: z.number() });
@@ -247,8 +248,37 @@ const hintSchema = z.object({
 export type HostHint = z.output<typeof hintSchema>;
 
 /** MAC -> names and addresses the router knows (neighbours, leases, /etc/ethers). */
-export function getHostHints(): Promise<Record<string, HostHint>> {
-  return call('luci-rpc', 'getHostHints', {}, z.record(z.string(), hintSchema));
+export async function getHostHints(): Promise<Record<string, HostHint>> {
+  const [hints, found] = await Promise.all([
+    call('luci-rpc', 'getHostHints', {}, z.record(z.string(), hintSchema)),
+    // as an access point the main router has the names: the router looks for them (features/clients/bin/lan-names)
+    routerModeNow() === 'ap' ? call('milkflint.devices', 'names', {}, foundSchema).catch(() => undefined) : undefined,
+  ]);
+  return found === undefined ? hints : withFound(hints, found.hosts);
+}
+
+const foundSchema = z.object({
+  hosts: z.record(z.string(), z.object({ ips: z.array(z.string()), name: z.string().nullish() }).loose()),
+});
+
+/** The hints with what was found on the main router's network. A name or address that the router has itself goes first. */
+export function withFound(
+  hints: Readonly<Record<string, HostHint>>,
+  found: Readonly<Record<string, { ips: readonly string[]; name?: string | null | undefined }>>,
+): Record<string, HostHint> {
+  const out: Record<string, HostHint> = {};
+  for (const [mac, h] of Object.entries(hints)) out[mac.toUpperCase()] = h;
+  for (const [mac, f] of Object.entries(found)) {
+    const key = mac.toUpperCase();
+    const h = out[key];
+    const name = h?.name ?? f.name ?? undefined;
+    out[key] = {
+      ...h,
+      ...(name === undefined ? {} : { name }),
+      ipaddrs: [...new Set([...(h?.ipaddrs ?? []), ...f.ips])],
+    };
+  }
+  return out;
 }
 
 /** A hint's name without the local domain: "iPhone.lan" -> "iPhone". */
