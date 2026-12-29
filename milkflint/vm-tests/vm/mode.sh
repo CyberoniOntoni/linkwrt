@@ -5,6 +5,7 @@ switched() { [ "$(rpc milkflint.mode status @.switching)" = false ] && [ "$(rpc 
 rpc milkflint.mode switch '{"mode":"ap","proto":"static","ipaddr":"192.168.1.1","netmask":"255.255.255.0","gateway":"192.168.1.2","dns":["192.168.1.2"],"bridge_offload":false}' @
 want "it is an access point" 'switched ap' 180
 want "that gives no addresses" '[ "$(uci -q get dhcp.lan.ignore)" = 1 ]' 10
+want "that looks for the devices of the main router" '[ "$(rpc milkflint.devices names @.ap)" = true ] && [ -s /tmp/milkflint/lan-names.json ]' 60
 never "without Smart Queue" 'tc qdisc show | grep -q "^qdisc cake"'
 rpc milkflint.mode switch '{"mode":"router"}' @
 want "it is a router again" 'switched router' 120

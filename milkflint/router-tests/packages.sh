@@ -131,6 +131,23 @@ same "it is back after an upgrade" "$(apk info -e zz-try; ls /etc/milkflint/pack
 ask remove '{"name":"zz-try"}' >/dev/null
 same "removed, and its copy too" "$(apk info -e zz-try; ls /etc/milkflint/packages)" ""
 same "nothing else changed" "$(cat /etc/apk/world)" "$world"
+# The same file with apk itself, as over SSH or by the installer of a program: apk's hook keeps the copy.
+upload QURCZHN0cdIrSM5Ot2BkAAMNRoYHbFVVuiVFlWyGeka6RYZsIUWVCrmpbHn5iUXJGcy+niEsRfn5JUC1LED8lpFBQIOBoQGEmSFGMBgwMDxgLi0uAvF9gOIgPlNVlcKMV3n+ivn6W7bN/z/byqVFxyIjZ1nr56+xR3pi7TcKVD9RfWiQDTJzCZKZbEB+DJBuAZnJwCDQwMCgEA/kswPN10/KzGMCyk8ByoH0rYHatQWIRX4uv78wI9Q1f17NvgzzX26MUVct1YFqeIGYA6iOH4jPALEYEMsCsQoQM2ABIDtBZjsAzQwA4j0QdzA8AdISwLDih/obFHwZmVwMAA==
+# another test can have turned it off
+uci -q delete milkflint.packages; uci commit milkflint
+mkdir -p /lib/apk/commit_hooks.d "/tmp/some'where; it"
+cp $tools/packages-apk-hook /lib/apk/commit_hooks.d/milkflint-packages
+mv /tmp/milkflint-package.apk "/tmp/some'where; it/zz.apk"
+(cd "/tmp/some'where; it" && apk add --allow-untrusted ./zz.apk) >/dev/null 2>&1
+same "a file that apk itself installed is kept too" "$(ls /etc/milkflint/packages)" "zz-try-$print.apk"
+same "and it comes back" "$(ask restore_status | tr -d ' ' | grep -o '{"name":"zz-try"[^}]*}')" '{"name":"zz-try","file":true,"copy":true}'
+rm /etc/milkflint/packages/*
+uci set milkflint.packages=packages; uci set milkflint.packages.restore=0; uci commit milkflint
+apk add --allow-untrusted "/tmp/some'where; it/zz.apk" >/dev/null 2>&1; apk del zz-try >/dev/null 2>&1; apk add --allow-untrusted "/tmp/some'where; it/zz.apk" >/dev/null 2>&1
+same "not when packages do not come back" "$(apk info -e zz-try; ls /etc/milkflint/packages)" "zz-try"
+uci delete milkflint.packages; uci commit milkflint
+apk del zz-try >/dev/null 2>&1
+rm -r /lib/apk/commit_hooks.d/milkflint-packages "/tmp/some'where; it"
 upload QURCZHN0cdIrSM5Ot2BkAAMNRoYH7Nm5+Sm6VVVshnpGukWGbCFFlQq5qWx5+YlFyRnMvp4hLEX5+SUMDCxA9W8ZGQQ0GRgaQJgZYgSDAQPDA+bS4iIQ3wcoDuIzVVUpzHiV56+Yr79l2/z/s61cWnQsMnKWtX7+GnukJ9Z+o0D1E9WHBtkgM5cgmckG5McA6RaQmQwMAg0MDArxQD470Hz9pMw8JqD8FKAcSN8aqF1bgFikXla5ecKzqWEJW6fu4jzlMi+0e1kvUA0vEHMA1QkA8RkgFgdiOSBWBWIGLABkJ8hsB6CZAUC8B+IOhidAWgIYVvxQf4OCLyOTiwEA
 same "a kernel module is refused" "$(ask install_file | grep -c 'Blocked')$(apk info -e kmod-zz)" 1
 upload QURCZHN0cdIrSM5OD2FkAAMXRoYHbFVVuimpBYyGjClsefmJRckZzL6eIZx5+SW6JRmpRalMQHVyDAwNIFqDgeEBS1F+fgmQzQLEbxkZBCyAciDMDDGSwQGohrm0uAjEjwGKg/hMVVUKM17l+Svm62/ZNv//bCuXFh2LjJxlrZ+/xh7pibXfKFD9RPWhQTbIzCVIZrIB+TlAegrITAYGgQkMDAr5QD470Hz9pMw8kJuWgNwEpPdA7ToCxCJeW/3/RifMvCfh+trM4/DGJa9ECkWBagSAmAOojh+I7wCxIBALA7EUEDNgAcwQLWBgALUnAEgnAPEZiJsYvgBpE2A4gtTwQ8MBFLwZmVwMAA==

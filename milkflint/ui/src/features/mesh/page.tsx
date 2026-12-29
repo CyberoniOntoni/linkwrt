@@ -28,6 +28,7 @@ import { copyText } from '@/lib/copy-text';
 import { href } from '@/lib/router';
 import { call } from '@/lib/ubus';
 import { cn } from '@/lib/utils';
+import { bandLabel } from '../wifi/model';
 import { getMeshStatus, reloadMesh } from './api';
 import { NetworkCard } from './network-card';
 import { supports25RoamingMesh } from './compat';
@@ -36,6 +37,7 @@ import {
   firstBootScript,
   type GateEncryption,
   type MeshBand,
+  meshBands,
   type MeshForm,
   type MeshRole,
   readForm,
@@ -341,9 +343,11 @@ export function MeshPage(): ReactElement {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="2g">2.4 GHz</SelectItem>
-                  <SelectItem value="5g">5 GHz</SelectItem>
-                  <SelectItem value="6g">6 GHz</SelectItem>
+                  {meshBands(data.wireless, data.form.band).map((band) => (
+                    <SelectItem key={band} value={band}>
+                      {bandLabel(band)}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </Field>

@@ -112,6 +112,26 @@ export function toRequest(f: ApForm): ApRequest {
   };
 }
 
+/**
+ * What happens when access point mode finds no main router: LinkWRT goes back to its address of now.
+ * `missing`: the WAN port has none (it can still be on a LAN port, so this is only a warning).
+ * `clash`: that address is the main router's too, so with both on one network neither page opens reliably.
+ */
+export function goingBack(
+  uplink: (Uplink & { up?: boolean | undefined }) | null | undefined,
+  lanAddress: string | null | undefined,
+  f: ApForm,
+): { missing: boolean; address: string | undefined; clash: boolean } {
+  const address = lanAddress?.split('/')[0];
+  const fixedGateway = f.proto === 'static' ? f.gateway.trim() : '';
+  const main = fixedGateway === '' ? uplink?.gateway : fixedGateway;
+  return {
+    missing: uplink?.up !== true || typeof uplink.ipaddr !== 'string',
+    address,
+    clash: address !== undefined && address === main,
+  };
+}
+
 /** Where to open LinkWRT once it has switched to access point mode: its fixed address, if it has one. */
 export function apAddress(f: ApForm): string | undefined {
   return f.proto === 'static' ? f.ipaddr.trim() : undefined;

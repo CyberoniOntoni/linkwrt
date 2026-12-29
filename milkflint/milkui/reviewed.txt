@@ -3,7 +3,7 @@
 # when the file changed since: then look whether it is right on a router that is not ours.
 #
 # feature/file          sha256 (first 12)   in MilkUI
-adguardhome/init                                               444f2e3e28cf  its owner's until the page is saved (milkflint.theirs); else only while it is on
+adguardhome/init                                               e3a89aee15a0  its owner's until the page is saved (milkflint.theirs); else only while it is on. It tells OpenWrt's service where our settings are, once, and only when our page turned it on
 adguardhome/uci-defaults                                       c4b28e43c842  not packed; first-start sets the two values
 adguardhome/nftables.d/chain-pre/input/30-milkflint-adguardhome.nft ed89133b3b5b  only lets in what our own redirect sent there
 airtime/init                                                   4adcffab993a  idles until a band is turned on
@@ -45,6 +45,7 @@ notifications/hotplug.d/iface/95-milkflint-notifications       e775f4924c68  lea
 packages/init                                                  059c64cab918  puts back what the page added, after an upgrade
 packages/uci-defaults                                          87cbf613b25c  not packed; first-start does it
 packages/upgrade.sh                                            55ec425851cd  saves the list of added packages
+packages/apk-hook                                              565fac0d5970  keeps a copy of a package that was installed from a file; reads only, and never stops apk
 schedules/uci-defaults                                         870c05b6e1f7  not packed
 sqm/uci-defaults                                               0d6c7750b002  not packed; it changes SQM
 startup/init                                                   e4743fc32043  not packed
@@ -59,10 +60,10 @@ usb-share/uci-defaults                                         341843393125  not
 usb-share/preinit                                              fd29c67261aa  not packed; a folder can be the owner's
 usb-share/hotplug.d/block/20-milkflint-usb-share               2beeb6ff20c4  does nothing without a share of the page
 vlans/uci-defaults                                             916af94a3759  not packed; it changes the firewall. Saving the VLAN again mends its rule
-vpn/init                                                       87242330b975  only its own wg_out rules
+vpn/init                                                       dbab1517de77  keeps the VPN DNS redirect during a restart, only its own wg_out rules
 vpn/uci-defaults                                               191517c1145d  not packed
-vpn/hotplug.d/iface/10-milkflint-vpn-line                      40f5f74764b2  does nothing without a server of wg_out; its route is its own (proto 99)
-vpn/hotplug.d/iface/35-milkflint-vpn                           b15456433fa0  only while the VPN of the page is on
+vpn/hotplug.d/iface/10-milkflint-vpn-line                      20335cadab85  does nothing without a server of wg_out; it takes away only the one route that it made
+vpn/hotplug.d/iface/35-milkflint-vpn                           b82fe5dec8a3  follows changes of inside networks only while the VPN DNS of the page is on
 vpn/nftables.d/chain-pre/input/35-milkflint-vpn-dns.nft        8b573deadda6  only lets in what our own redirect sent there
 watch/init                                                     79cc96c00913  reads only; no firmware news
 wifi/init                                                      2861b5f30e29  off (first-start)

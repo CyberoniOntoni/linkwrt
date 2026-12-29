@@ -1,20 +1,65 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import type { ModemDevice } from '../src/features/modem/api.ts';
 import {
   draftFor,
   isBackup,
+  lineInUse,
   type ModemConfigs,
   type ModemDraft,
   modemChanges,
   removeModemChanges,
   savedModem,
+  signalQuality,
+  signalTip,
   uplinkOf,
   usedBy,
   validateModem,
 } from '../src/features/modem/model.ts';
 import type { Section } from '../src/lib/api/uci.ts';
 import { applied, section } from './uci-fixture.ts';
+
+test('the signal depends on the generation, and only a weak signal or 2G needs a tip', () => {
+  assert.equal(signalQuality('4G', -96), 'Good');
+  assert.equal(signalQuality('5G', -113), 'Weak');
+  assert.equal(signalQuality('3G', -96), 'Fair');
+  assert.equal(signalQuality('2G', -103), 'Weak');
+  assert.equal(signalQuality('4G', undefined), undefined);
+  assert.equal(signalTip('4G', 'Good'), undefined);
+  assert.equal(signalTip('2G', 'Weak'), 'Weak 2G signal. Try the modem closer to a window.');
+  assert.match(signalTip('2G', undefined) ?? '', /2G/);
+  assert.match(signalTip('4G', 'Weak') ?? '', /window/);
+});
+
+test('the default IPv4 policy takes precedence over the kernel route', () => {
+  const rules = [section('rule', 'default', { dest_ip: '0.0.0.0/0', use_policy: 'backup' })];
+  assert.equal(lineInUse(rules, undefined, true), true);
+  assert.equal(lineInUse(rules, { backup: [{ interface: 'wan', percent: 100 }] }, true), false);
+  assert.equal(lineInUse(rules, { backup: [{ interface: 'modem_4', percent: 100 }] }, false), true);
+  assert.equal(
+    lineInUse(
+      rules,
+      {
+        backup: [
+          { interface: 'wan', percent: 50 },
+          { interface: 'modem', percent: 50 },
+        ],
+      },
+      true,
+    ),
+    false,
+  );
+});
+
+test('the modem signal is read-only', () => {
+  const file = new URL('../../../package/milkflint/milkflint-ui/files/features/modem/acl.json', import.meta.url);
+  const acl = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Record<string, { ubus: Record<string, string[]> }>>;
+  const modem = acl['milkflint-modem'];
+  assert.ok(modem);
+  assert.equal(modem['read']?.ubus['milkflint.modem']?.includes('signal'), true);
+  assert.deepEqual(modem['write']?.ubus['milkflint.modem'], ['iphone']);
+});
 
 const phone: ModemDevice = {
   netdev: 'usb0',

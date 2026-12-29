@@ -32,6 +32,7 @@ vi.mock('@/features/network-devices/api', async (importOriginal) => {
         sections: router.sections,
         devices: router.devices,
         interfaces: router.interfaces,
+        wireless: { radio0: { up: true, interfaces: [{ ifname: 'phy0-sta0', config: { mode: 'sta' } }] } },
       }),
     runInterfaceAction: (name: string, op: NetDevApi.NetIfaceOp) => {
       router.actions.push({ name, op });
@@ -66,7 +67,7 @@ beforeEach(() => {
   ];
   router.devices = {
     'br-lan': { type: 'bridge', up: true, carrier: true, macaddr: '94:83:c4:00:00:01', mtu: 1500 },
-    eth1: { type: 'netdev', up: true, carrier: true, macaddr: '94:83:c4:00:00:02', mtu: 1500, speed: '10000FD' },
+    eth1: { type: 'netdev', up: true, carrier: true, macaddr: '94:83:c4:00:00:02', mtu: 1500, speed: '10000F' },
   };
   router.interfaces = [
     { interface: 'lan', up: true, proto: 'static', device: 'br-lan', 'ipv4-address': [{ address: '192.168.1.1', mask: 24 }] },
@@ -129,6 +130,9 @@ test('triggers logical interface actions on Interfaces tab', async () => {
 });
 
 test('a port without a cable has no link, also when it is up', async () => {
+  router.devices['phy0-sta0'] = { up: true, carrier: true };
+  router.devices['wg_out'] = { up: true, carrier: true };
+  router.interfaces.push({ interface: 'wg_out', proto: 'wireguard', up: true, l3_device: 'wg_out' });
   router.devices['lan2'] = { type: 'netdev', up: true, carrier: false, macaddr: '94:83:c4:00:00:03', mtu: 1500 };
   const screen = await render(
     <TooltipProvider>
@@ -137,6 +141,8 @@ test('a port without a cable has no link, also when it is up', async () => {
   );
 
   const panel = screen.getByRole('tabpanel', { name: 'Devices' });
+  await expect.element(panel.getByRole('row').filter({ hasText: 'phy0-sta0' }).getByText('Wi-Fi')).toBeVisible();
+  await expect.element(panel.getByRole('row').filter({ hasText: 'wg_out' }).getByText('WireGuard')).toBeVisible();
   await expect.element(panel.getByRole('row').filter({ hasText: 'lan2' }).getByText('No link')).toBeVisible();
-  await expect.element(panel.getByRole('row').filter({ hasText: 'eth1' }).getByText('10000FD')).toBeVisible();
+  await expect.element(panel.getByRole('row').filter({ hasText: 'eth1' }).getByText('10 Gbit/s')).toBeVisible();
 });

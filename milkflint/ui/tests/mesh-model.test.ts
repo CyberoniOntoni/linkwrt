@@ -3,12 +3,23 @@ import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import {
   firstBootScript,
+  meshBands,
   portalDetectFor,
   readForm,
   takesOver,
   type MeshForm,
   validateForm,
 } from '../src/features/mesh/model.ts';
+import { section } from './uci-fixture.ts';
+
+test('Mesh offers the radios’ bands and keeps a saved choice even if its radio is missing', () => {
+  const radios = [section('wifi-device', 'radio1', { band: '5g' }), section('wifi-device', 'radio0', { band: '2g' })];
+  assert.deepEqual(meshBands(radios, '2g'), ['2g', '5g']);
+  assert.deepEqual(meshBands(radios, '6g'), ['2g', '5g', '6g']);
+  const third = section('wifi-device', 'radio2', { band: '6g', disabled: '1' });
+  assert.deepEqual(meshBands([...radios, third], '5g'), ['2g', '5g', '6g']);
+  assert.deepEqual(meshBands([third], '6g'), ['6g']);
+});
 
 const base: MeshForm = {
   enabled: true,

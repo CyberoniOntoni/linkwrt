@@ -28,6 +28,7 @@ for c in $CONFIGS; do
 		rm -f "/etc/config/$c"
 	fi
 done
+sync
 # as mode-switch's apply(): reload_config, then each service told anyway
 reload_config
 for c in network dhcp firewall sqm upnpd wireless; do

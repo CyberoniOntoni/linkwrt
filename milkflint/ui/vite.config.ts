@@ -26,9 +26,9 @@ function stableEntry(): Plugin {
       const preloads = [...html.source.matchAll(/<link rel="modulepreload"[^>]*href="([^"]+)"[^>]*>/g)].map((m) => m[1]);
       if (js?.[1] === undefined) throw new Error('stableEntry: no entry script in index.html');
       this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({ js: js[1], css, preloads }) });
-      const prefetch = `<script>var __mfm = fetch('/milkflint/manifest.json', { cache: 'no-store' });</script>`;
+      const prefetch = `<script>var __mfm = fetch('/linkwrt/manifest.json', { cache: 'no-store' });</script>`;
       const loader = `<script>
-      (__mfm || fetch('/milkflint/manifest.json', { cache: 'no-store' }))
+      (__mfm || fetch('/linkwrt/manifest.json', { cache: 'no-store' }))
         .then(function (r) { return r.json(); })
         .then(function (m) {
           (m.preloads || []).forEach(function (href) {
@@ -160,13 +160,13 @@ function benchDevEndpoint(): Plugin {
   };
 }
 
-// The router serves the app from /www/milkflint/ (index page /milkflint.html).
+// The router serves the app from /www/linkwrt/ (index page /milkflint.html).
 // In development, `pnpm dev` runs it locally and forwards the router API
 // (/ubus) and LuCI to a test router or VM: MILKFLINT_VM.
 const vm = process.env['MILKFLINT_VM'] ?? 'http://127.0.0.1:8088';
 
 export default defineConfig({
-  base: '/milkflint/',
+  base: '/linkwrt/',
   plugins: [listOfPages(), themeStyles(), react(), tailwindcss(), stableEntry(), benchDevEndpoint()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
@@ -181,7 +181,7 @@ export default defineConfig({
       // license texts (/www/licenses), linked from the AdGuard Home and banIP pages
       '/licenses': { target: vm, changeOrigin: true },
       // the test bench's latency probe: the router's own web server, not this one
-      '/milkflint/bench-ping': { target: vm, changeOrigin: true },
+      '/linkwrt/bench-ping': { target: vm, changeOrigin: true },
     },
   },
   build: {

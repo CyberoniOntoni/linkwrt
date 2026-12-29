@@ -1,11 +1,12 @@
 // Live Traffic observatory: 3D spinning world globe + the router's live device
 // pipeline + Radware-style telemetry (Top Countries, ASNs, TCP/UDP port
 // treemaps, live stream ticker, blocked probes, and scrolling timeline).
-import { ArrowDownLeftIcon, HistoryIcon, PauseIcon, PlayIcon, ShieldAlertIcon, WorkflowIcon } from 'lucide-react';
+import { ArrowDownLeftIcon, HistoryIcon, InfoIcon, PauseIcon, PlayIcon, ShieldAlertIcon, WorkflowIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CardHeading } from '@/components/card-heading';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,6 +19,7 @@ import { getBoard } from '@/lib/api/system';
 import { formatBitrate, formatBytes, formatNumber } from '@/lib/format';
 import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
+import { useRouterMode } from '@/lib/router-mode';
 import { routerName } from '@/lib/router-name';
 import { getTrafficSnapshot, matchesFilter, type TrafficFilter, type TrafficSnapshot } from './api';
 import { CountryData } from './country-data';
@@ -186,6 +188,8 @@ export function TrafficFlowPage(): ReactElement {
     return snap;
   }, []);
 
+  // what devices do goes through the bridge to the main router: there are no connections of theirs here
+  const accessPoint = useRouterMode() === 'ap';
   const poll = usePoll(fetchSnapshot, Number(refreshMs), '', !paused);
   const board = usePoll(getBoard, 60_000).data;
   const data = moment === undefined ? poll.data : (history[moment] ?? poll.data);
@@ -292,6 +296,15 @@ export function TrafficFlowPage(): ReactElement {
         }
       />
 
+      {accessPoint && (
+        <Alert variant="info">
+          <InfoIcon />
+          <AlertTitle>Only LinkWRT’s own connections</AlertTitle>
+          <AlertDescription>
+            As an access point, LinkWRT passes your devices’ traffic straight to your main router. Look there to see what they do.
+          </AlertDescription>
+        </Alert>
+      )}
       {poll.error !== undefined && data === undefined ? (
         <LoadError error={poll.error} retry={poll.refresh} />
       ) : data === undefined ? (

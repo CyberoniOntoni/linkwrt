@@ -5,6 +5,13 @@ export type MeshRole = 'main-auto' | 'main-fixed' | 'peer';
 
 export type MeshBand = '2g' | '5g' | '6g';
 
+/** The bands the radios are set to, plus the saved one if a radio has since gone away. */
+export function meshBands(wireless: readonly Section[], saved: MeshBand): MeshBand[] {
+  const radios = wireless.filter((s) => s['.type'] === 'wifi-device');
+  const bands: MeshBand[] = ['2g', '5g', '6g'];
+  return bands.filter((band) => band === saved || radios.some((r) => str(r, 'band') === band));
+}
+
 /** mesh_gate_encryption codes used by mesh11sd. */
 export type GateEncryption = '0' | '1' | '2' | '3' | '4';
 

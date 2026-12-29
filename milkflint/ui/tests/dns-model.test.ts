@@ -75,11 +75,25 @@ test('the switch on: a redirect for each zone there is', () => {
   assert.equal(lan.values['target'], 'DNAT');
 });
 
-test('already there: left alone; turned off in LuCI: on again', () => {
+test('already there: left alone; the switch turned on: one that was off is on again', () => {
   const d = data(form(), { intercepts: [...on('lan', 'guest', 'wg_in'), { section: named('guest2'), enabled: false }] });
   assert.deepEqual(redirects(toChanges(form({ intercept: true }), d)), [
     { op: 'set', config: 'firewall', section: named('guest2'), values: { enabled: '1' } },
   ]);
+});
+
+test('one that a person turned off under Port Forwards stays off at a save, and nothing else changes (LinkWRT#40)', () => {
+  const d = data(form({ intercept: true }), {
+    intercepts: [
+      ...on('lan', 'guest', 'guest2'),
+      { section: named('wg_in'), enabled: false },
+      { section: named('vlan44'), enabled: false },
+    ],
+  });
+  assert.deepEqual(redirects(toChanges(form({ intercept: true }), d)), []);
+  // one that is missing is still added
+  const missing = data(form({ intercept: true }), { intercepts: on('lan', 'guest', 'wg_in') });
+  assert.equal(redirects(toChanges(form({ intercept: true }), missing)).length, 1);
 });
 
 test('the switch off: every one goes', () => {
