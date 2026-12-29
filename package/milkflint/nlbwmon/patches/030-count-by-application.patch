@@ -282,7 +282,7 @@ index 0000000..7514675
 +
 +#endif /* __APPS_H__ */
 diff --git a/database.c b/database.c
-index 7693673..d281420 100644
+index 7693673..e19864a 100644
 --- a/database.c
 +++ b/database.c
 @@ -37,6 +37,7 @@
@@ -333,7 +333,7 @@ index 7693673..d281420 100644
  static int
  database_gzclose(gzFile gz)
  {
-@@ -605,15 +639,148 @@ database_cleanup(void)
+@@ -605,15 +639,153 @@ database_cleanup(void)
  	return -errno;
  }
  
@@ -390,6 +390,11 @@ index 7693673..d281420 100644
 +		return false;
 +
 +	copy->limit = (*h)->limit;
++
++	/* the copy grew without a limit: more rows than that can't be read again */
++	if (copy->limit && copy->size > copy->limit)
++		copy->size = copy->limit;
++
 +	database_free(*h);
 +	*h = copy;
 +

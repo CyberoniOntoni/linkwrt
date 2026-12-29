@@ -33,4 +33,13 @@ echo "== 8 a full database"
 LIMIT=30; fresh; visit 2 0; judge "30 rows at most" any
 ok "the database is full of applications but for its last fifth" "[ \$($WORK/bin/nlbw -c json -g fam,proto,ip,layer7 -p $H/protocols | grep -oE '\[(4|6),' | wc -l) -le 30 ]"
 
+LIMIT=10; fresh; visit 1 0; sleep 3
+kill $NLB; wait $NLB 2>/dev/null; had=$(python3 $H/dbapps.py /run/db/*.db*); NAMES=; count; sleep 1
+for i in $(seq 101 120); do
+	ip -n home a add 192.168.26.$i/24 dev eth0
+	ip netns exec home python3 -c "import socket as s; u = s.socket(s.AF_INET, s.SOCK_DGRAM); u.bind(('192.168.26.$i', 0)); u.sendto(b'x', ('10.11.12.2', 9))"
+done
+sleep 5; kill $NLB; wait $NLB 2>/dev/null; count; sleep 1
+ok "names switched off, then full: the counter starts again" "[ $had -gt 0 ] && kill -0 $NLB && $WORK/bin/nlbw -c json -g ip -p $H/protocols | grep -q 192.168.26.120"
+
 [ $FAIL = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED"
