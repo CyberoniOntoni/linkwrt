@@ -19,13 +19,8 @@ good = True
 if result["bad"]:
     good = False
     print("  failed connections:", len(result["bad"]), result["bad"][:3])
-# now and then the kernel loses the bytes of one connection: it sets the
-# counters to 0 before it knows that the message has room for them. conntrack -L -z
-# does the same without any of this, so one download of 1.5 MB may be missing.
-if size - wire > wire * 0.01 or wire - size > max(wire * 0.01, 1_560_000):
+if abs(size - wire) > wire * 0.01:
     good = False
-elif wire - size > wire * 0.01:
-    print("  one download is missing, see judge.py")
 if share == "none" and sum(n for a, n in conns.items() if a):
     good = False
 if share.isdigit() and right * 100 < int(share) * named:
