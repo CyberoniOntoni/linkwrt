@@ -23,4 +23,8 @@ Wi-Fi, its speed or its latency.
 Routers whose `targets/<board>/diffconfig` has `milkflint-apps` have the switch:
 the Flint 4 and the Beryl AX. On the others the page is as it was.
 
+Before a router goes back to a firmware without this and keeps its settings, turn
+**Name applications** off. The counter there reads 10,000 rows at most and does
+not start with a longer file; ours can have 50,000 while names are on.
+
 nDPI's readers of TLS, QUIC, DNS and DHCP are free for not-for-profit use only.

@@ -282,7 +282,7 @@ index 0000000..7514675
 +
 +#endif /* __APPS_H__ */
 diff --git a/database.c b/database.c
-index 7693673..3992371 100644
+index 7693673..d281420 100644
 --- a/database.c
 +++ b/database.c
 @@ -37,6 +37,7 @@
@@ -333,7 +333,7 @@ index 7693673..3992371 100644
  static int
  database_gzclose(gzFile gz)
  {
-@@ -605,15 +639,145 @@ database_cleanup(void)
+@@ -605,15 +639,148 @@ database_cleanup(void)
  	return -errno;
  }
  
@@ -379,18 +379,21 @@ index 7693673..3992371 100644
 +	return copy;
 +}
 +
-+/* The same for the database in use, when names are not wanted any more. */
-+void
++/* The same for the database in use, when names are not wanted any more.
++ * True if there were some. */
++bool
 +database_drop_apps(struct dbhandle **h)
 +{
 +	struct dbhandle *copy = database_without_apps(*h);
 +
 +	if (!copy)
-+		return;
++		return false;
 +
 +	copy->limit = (*h)->limit;
 +	database_free(*h);
 +	*h = copy;
++
++	return true;
 +}
 +
 +/* The same for the files of all other periods: one can have ended while
@@ -481,7 +484,7 @@ index 7693673..3992371 100644
  		if (err)
  			return err;
 diff --git a/database.h b/database.h
-index 77ece00..8572873 100644
+index 77ece00..fae0925 100644
 --- a/database.h
 +++ b/database.h
 @@ -99,6 +99,9 @@ struct dbhandle * database_init(const struct interval *intv, bool prealloc,
@@ -498,7 +501,7 @@ index 77ece00..8572873 100644
  
  int database_archive(struct dbhandle *h);
  int database_cleanup(void);
-+void database_drop_apps(struct dbhandle **h);
++bool database_drop_apps(struct dbhandle **h);
 +void database_forget_apps(void);
  
  void database_free(struct dbhandle *h);
@@ -594,7 +597,7 @@ index 489dee1..5544b9c 100644
  			database_insert_delayed(&r);
  		else
 diff --git a/nlbwmon.c b/nlbwmon.c
-index 27eacba..49cbfcb 100644
+index 27eacba..0e52348 100644
 --- a/nlbwmon.c
 +++ b/nlbwmon.c
 @@ -51,6 +51,7 @@
@@ -643,17 +646,18 @@ index 27eacba..49cbfcb 100644
  
  	gdbh = database_init(&opt.archive_interval, opt.db.prealloc, opt.db.limit);
  
-@@ -334,6 +342,9 @@ server_main(int argc, char **argv)
+@@ -334,6 +342,10 @@ server_main(int argc, char **argv)
  		exit(1);
  	}
  
-+	if (!opt.apps_socket)
-+		database_drop_apps(&gdbh);
++	/* the file of this period has them too */
++	if (!opt.apps_socket && database_drop_apps(&gdbh))
++		save_persistent(interval_timestamp(&opt.archive_interval, 0));
 +
  	err = init_protocols(opt.protocol_db);
  
  	if (err) {
-@@ -350,6 +361,15 @@ server_main(int argc, char **argv)
+@@ -350,6 +362,15 @@ server_main(int argc, char **argv)
  		exit(1);
  	}
  

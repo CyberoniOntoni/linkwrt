@@ -80,6 +80,7 @@ const OF_FIRMWARE = {
 	'luci-app-log-viewer': true,
 	'luci-theme-footstrap': true,
 	'mesh11sd': true,
+	'milkflint-apps': true,
 	'milkflint-bcrypt': true,
 	'milkflint4-lcd-control': true,
 	'mkf2fs': true,

@@ -105,7 +105,8 @@ ok "a month before a gap has none either" "grep -qE 'HTTPS|other' /run/gap.json 
 echo "== 5 names not wanted any more, and another day to start again on"
 usage() { $WORK/bin/nlbw -c json -g $1 -p $H/protocols ${2:+-t $2}; }
 fresh; visit 1 0; sleep 14; before=$(usage mac); during=$(usage mac,layer7)
-kill $NLB; wait $NLB 2>/dev/null; NAMES=; count; sleep 1
+kill $NLB; wait $NLB 2>/dev/null; first=$(date +%Y%m01); had=$(python3 $H/dbapps.py /run/db/$first.db*); NAMES=; count; sleep 1
+ok "switched off: none in the file on flash either" "[ $had -gt 0 ] && [ \$(python3 $H/dbapps.py /run/db/$first.db*) = 0 ]"
 ok "switched off: no names of this period, the same totals" "echo '$during' | grep -qE '$APPS' && ! usage mac,layer7 | grep -qE '$APPS' && [ '$before' = \"\$(usage mac)\" ]"
 NAMES="-A $S/names.sock"; fresh; visit 1 0; sleep 8; kill $NLB; wait $NLB 2>/dev/null
 first=$(date +%Y%m01); had=$(python3 $H/dbapps.py /run/db/$first.db*); DAY=20; count; sleep 2
