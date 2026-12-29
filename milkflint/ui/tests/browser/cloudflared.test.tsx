@@ -21,7 +21,10 @@ const fresh = {
   error_time: 0,
   error_text: '',
 };
-const router = vi.hoisted(() => ({ status: {}, refuse: '', sent: [] as unknown[] }));
+const AUD = '32eafc7626e974616deaf0dc3ce63d7bcbed58a2731e84d06bc3cdf1b53c4228';
+const noAccess = { enabled: false, team: '', aud: '', emails: [], has_keys: false, last_time: 0, last_email: '' };
+const access = { ...noAccess, team: 'example.cloudflareaccess.com', aud: AUD, emails: ['you@example.com'], has_keys: true };
+const router = vi.hoisted(() => ({ status: {}, access: {}, refuse: '', sent: [] as unknown[] }));
 
 vi.mock('@/lib/ubus', async (importOriginal) => {
   const real = await importOriginal<typeof Ubus>();
@@ -36,6 +39,12 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
           const on = params['enabled'] === true;
           Object.assign(router.status, { enabled: on, state: on ? 'connected' : 'off', connections: on ? 4 : 0 });
         }
+        if (method === 'set_access')
+          Object.assign(router.status, { access: { ...router.access, enabled: params['enabled'] === true } });
+        if (method === 'set_access_settings') {
+          router.access = { ...router.access, ...params, has_keys: true };
+          Object.assign(router.status, { access: router.access });
+        }
         if (method === 'set_token') {
           const has = params['token'] !== '';
           Object.assign(router.status, { has_token: has, tunnel: has ? '11111111-2222-3333-4444-555555555555' : '' });
@@ -48,7 +57,8 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
 });
 
 beforeEach(() => {
-  router.status = { ...fresh };
+  router.access = { ...noAccess };
+  router.status = { ...fresh, access: router.access };
   router.refuse = '';
   router.sent = [];
 });
@@ -137,4 +147,43 @@ test('removing the token asks first and turns the tunnel off', async () => {
   await dialog.getByRole('button', { name: 'Remove token' }).click();
   await expect.element(screen.getByText('The tunnel is off.', { exact: false })).toBeVisible();
   expect(router.sent).toEqual([['set_token', { token: '' }]]);
+});
+
+test('sign-in with Cloudflare Access is locked until its settings are saved', async () => {
+  const screen = await draw();
+  const toggle = screen.getByRole('switch', { name: 'Sign in without a password' });
+  await expect.element(toggle).toBeDisabled();
+  await expect.element(screen.getByText('Fill in and save the settings below first.')).toBeVisible();
+  const save = screen.getByRole('button', { name: 'Save', exact: true });
+  await expect.element(save).toBeDisabled();
+
+  await screen.getByLabelText('Team domain').fill(' https://Example.cloudflareaccess.com/ ');
+  await screen.getByLabelText('Application Audience (AUD) tag').fill(` ${AUD.toUpperCase()} `);
+  await screen.getByLabelText('Who can sign in').fill('You@Example.com, b@example.com');
+  await save.click();
+  await expect.element(toggle).toBeEnabled();
+  expect(router.sent).toEqual([
+    ['set_access_settings', { team: 'example.cloudflareaccess.com', aud: AUD, emails: ['you@example.com', 'b@example.com'] }],
+  ]);
+  await expect.element(screen.getByLabelText('Who can sign in')).toHaveValue('you@example.com, b@example.com');
+
+  await toggle.click();
+  await expect.element(screen.getByText('The router has the keys for example.cloudflareaccess.com')).toBeVisible();
+  expect(router.sent.at(-1)).toEqual(['set_access', { enabled: true }]);
+});
+
+test('settings the router refuses stay in the fields', async () => {
+  const screen = await draw({ access });
+  router.refuse = 'no_keys';
+  await screen.getByLabelText('Team domain').fill('typo');
+  await screen.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect
+    .element(screen.getByRole('alert').getByText('Cloudflare has no keys for this team.', { exact: false }))
+    .toBeVisible();
+  await expect.element(screen.getByLabelText('Team domain')).toHaveValue('typo');
+});
+
+test('the card names the last sign-in', async () => {
+  const screen = await draw({ access: { ...access, enabled: true, last_time: 1_798_544_467, last_email: 'you@example.com' } });
+  await expect.element(screen.getByText('Last sign-in: you@example.com', { exact: false })).toBeVisible();
 });

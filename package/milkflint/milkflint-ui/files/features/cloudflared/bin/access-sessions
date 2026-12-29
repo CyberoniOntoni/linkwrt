@@ -1,0 +1,21 @@
+#!/usr/bin/ucode
+// Ends the sessions that Cloudflare Access opened (ui feature "cloudflared")
+// for people who are no longer on the list or for another team or AUD tag, or
+// all of them once it is off.
+// Its rpcd plugin starts it in the background: rpcd can't take a call to its
+// own session object while it answers one.
+'use strict';
+
+import { connect } from 'ubus';
+import { still_allowed } from '/usr/libexec/milkflint/cloudflare-access.uc';
+
+const bus = connect();
+const ended = [];
+for (let s in bus?.call('session', 'list', {}, 'multiple') ?? []) {
+	const email = s?.data?.access_email;
+	if (type(email) == 'string' && !still_allowed(email, s.data.access_app))
+		push(ended, s.ubus_rpc_session);
+}
+for (let sid in ended)
+	bus.call('session', 'destroy', { ubus_rpc_session: sid });
+bus?.disconnect();

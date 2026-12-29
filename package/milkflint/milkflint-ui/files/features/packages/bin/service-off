@@ -1,0 +1,19 @@
+#!/bin/sh
+# service-off <service>...: stops services that a new package has just started,
+# and keeps them off. A program in a jail loses a stop that comes while it still
+# starts, and then it runs on, so this looks until it is really gone.
+for service; do
+	[ -x "/etc/init.d/$service" ] || continue
+	pids=$(ubus call service list "{\"name\":\"$service\"}" 2>/dev/null | jsonfilter -e '@.*.instances.*.pid' 2>/dev/null)
+	"/etc/init.d/$service" stop
+	"/etc/init.d/$service" disable
+	for pid in $pids; do
+		left=10
+		while [ -d "/proc/$pid" ] && [ "$left" -gt 0 ]; do
+			sleep 1
+			kill "$pid" 2>/dev/null
+			left=$((left - 1))
+		done
+		[ ! -d "/proc/$pid" ] || kill -9 $(pgrep -P "$pid") "$pid"
+	done
+done >/dev/null 2>&1

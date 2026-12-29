@@ -16,5 +16,5 @@ never "no Smart Queue" 'tc qdisc show | grep -q cake'
 never "banIP blocks nothing" 'nft list table inet banIP'
 never "no radio sends before somebody sets up Wi-Fi" "uci show wireless | grep -q \"disabled='0'\""
 never "LuCI is closed" '[ "$(uci -q get milkflint.luci.access)" = 1 ]'
-want "the page opens" 'curl -s -m 5 http://192.168.1.1/ | grep -qi milkflint'
+want "the page opens" 'curl -s -m 5 http://192.168.1.1/ | grep -q /linkwrt/'
 want "every plugin of a page is there" '[ "$(ubus list | grep -c "^milkflint")" -ge 35 ]'

@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useLoad } from '@/hooks/use-load';
+import { ACCESS_LUCI_URL, useSession } from '@/lib/session';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
 import { type LuciApp, luciApps } from './apps';
@@ -61,6 +62,8 @@ function formatUntil(until: number | null | undefined, nowMs: number): string | 
 
 export function LuciAccessPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadLuci);
+  const session = useSession();
+  const byAccess = session.status === 'authenticated' && session.access === true;
   const [localStatus, setLocalStatus] = useState<LuciStatus>();
   const [busy, setBusy] = useState(false);
   const [durationOverride, setDurationOverride] = useState<TimerChoice>();
@@ -285,11 +288,12 @@ export function LuciAccessPage(): ReactElement {
                 {on && (
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <Button variant="outline" asChild>
-                      <a href="/cgi-bin/luci/" target="_blank" rel="noreferrer">
+                      <a href={byAccess ? ACCESS_LUCI_URL : '/cgi-bin/luci/'} target="_blank" rel="noreferrer">
                         <ExternalLinkIcon />
                         Open LuCI /cgi-bin/luci/
                       </a>
                     </Button>
+                    {byAccess && <span className="text-xs text-muted-foreground">You’ll be signed in to LuCI too.</span>}
                     {timerLabel !== undefined && (
                       <Badge variant="outline" className="gap-1.5 text-muted-foreground">
                         <ClockIcon className="size-3.5" />

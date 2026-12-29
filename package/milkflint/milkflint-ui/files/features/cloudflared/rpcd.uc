@@ -5,6 +5,7 @@
 
 import { access, chmod, mkdir, open, popen, readfile, rename, stat, unlink } from 'fs';
 import { cursor } from 'uci';
+import { complete, fetch_keys, is_aud, is_email, is_team, last, saved_keys, settings } from '/usr/libexec/milkflint/cloudflare-access.uc';
 
 const PROG = '/usr/bin/cloudflared';
 const INIT = '/etc/init.d/milkflint-cloudflared';
@@ -12,6 +13,7 @@ const TOKEN = '/etc/milkflint/cloudflared.token';
 const READY = 'http://127.0.0.1:20250/ready';
 const INSTALL_PID = '/var/run/milkflint-cloudflared-install.pid';
 const INSTALL_OUT = '/tmp/milkflint-cloudflared-install.log';
+const MAX_EMAILS = 32;
 
 function sh(cmd) {
 	const p = popen(cmd, 'r');
@@ -98,6 +100,21 @@ function last_error() {
 	return null;
 }
 
+// Sign-in with Cloudflare Access. None of it is a secret.
+function access_status() {
+	const set = settings();
+	const seen = last();
+	return {
+		enabled: set.enabled && complete(set),
+		team: set.team,
+		aud: set.aud,
+		emails: set.emails,
+		has_keys: length(saved_keys(set.team)?.keys ?? []) > 0,
+		last_time: seen.time,
+		last_email: seen.email,
+	};
+}
+
 function status() {
 	const token = trim(readfile(TOKEN) ?? '');
 	const on = enabled();
@@ -123,6 +140,7 @@ function status() {
 		connections: count,
 		error_time: error?.time ?? 0,
 		error_text: error?.text ?? '',
+		access: access_status(),
 	};
 }
 
@@ -131,13 +149,62 @@ function reply(refused) {
 	return { ...status(), refused: refused ?? '' };
 }
 
-function save_enabled(on) {
+// An option that is null or an empty list goes away.
+function save(options) {
 	const file = open('/etc/config/milkflint', 'a');
 	file?.close();
 	const c = cursor();
 	c.set('milkflint', 'cloudflared', 'cloudflared');
-	c.set('milkflint', 'cloudflared', 'enabled', on ? '1' : '0');
+	for (let name, value in options) {
+		if (value == null || (type(value) == 'array' && !length(value)))
+			c.delete('milkflint', 'cloudflared', name);
+		else
+			c.set('milkflint', 'cloudflared', name, value);
+	}
 	return c.commit('milkflint') == true;
+}
+
+function save_enabled(on) {
+	return save({ enabled: on ? '1' : '0' });
+}
+
+// Who is no longer let in is signed out. In the background: see access-sessions.
+function end_sessions() {
+	system('/usr/libexec/milkflint/access-sessions </dev/null >/dev/null 2>&1 &');
+}
+
+function set_access(on) {
+	if (on && !complete(settings()))
+		return reply('incomplete');
+	if (!save({ access: on ? '1' : '0' }))
+		return reply('write');
+	end_sessions();
+	return reply();
+}
+
+// All three, or none of them, which also turns it off. The keys are fetched
+// first: a team that has none is a typing mistake, better found now than at
+// the next sign-in.
+function set_access_settings(team, aud, emails) {
+	emails = type(emails) == 'array' ? uniq(map(emails, (e) => type(e) == 'string' ? lc(trim(e)) : '')) : [];
+	if (team === '' && aud === '' && !length(emails)) {
+		if (!save({ access: '0', access_team: null, access_aud: null, access_email: null }))
+			return reply('write');
+		end_sessions();
+		return reply();
+	}
+	if (!is_team(team))
+		return reply('bad_team');
+	if (!is_aud(aud))
+		return reply('bad_aud');
+	if (!length(emails) || length(emails) > MAX_EMAILS || length(filter(emails, (e) => !is_email(e))))
+		return reply('bad_email');
+	if (!fetch_keys(team))
+		return reply('no_keys');
+	if (!save({ access_team: team, access_aud: aud, access_email: emails }))
+		return reply('write');
+	end_sessions();
+	return reply();
 }
 
 function set_enabled(on) {
@@ -215,6 +282,18 @@ return {
 			args: { token: '' },
 			call: function(req) {
 				return set_token(req.args.token);
+			},
+		},
+		set_access: {
+			args: { enabled: false },
+			call: function(req) {
+				return set_access(req.args.enabled == true);
+			},
+		},
+		set_access_settings: {
+			args: { team: '', aud: '', emails: [] },
+			call: function(req) {
+				return set_access_settings(req.args.team, req.args.aud, req.args.emails);
 			},
 		},
 		install: {

@@ -37,7 +37,8 @@ export const keywords: Partial<Readonly<Record<FeatureId, string>>> = {
     'notifications ntfy alert phone public ip address change outage down attack firmware event interface down device joined webhook push',
   'burrow-vpn': 'burrow vpn wireguard mullvad proton nord rotation kill switch provider',
   tailscale: 'tailscale tailnet vpn wireguard login sign in remote mesh subnet',
-  cloudflared: 'cloudflare tunnel cloudflared argo zero trust token remote access expose cgnat',
+  cloudflared:
+    'cloudflare tunnel cloudflared argo zero trust token remote access expose cgnat aud sso single sign-on login without password',
   'test-bench': 'test speed devices together benchmark',
   'data-statistics': 'bandwidth usage traffic data totals nlbwmon history 24 hours',
   sqm: 'qos sqm cake bufferbloat shaping latency speed limit',

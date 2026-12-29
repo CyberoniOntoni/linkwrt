@@ -10,6 +10,7 @@
 - **Live Traffic** explains what it can see in access point mode: only the traffic of the access point itself.
 - **All Devices: the link speed.** Each wired device shows the speed of its cable, and a device on Wi-Fi shows its link below what it uses now. (Format88, kit132)
 - **Your own packages come back after an upgrade, also from a file.** The router now keeps a copy of a package that you installed over SSH, or that the installer of a program added, like Tachyon. One that you installed before this version needs that once more. (Format88)
+- **Sign in with Cloudflare Access.** When you open your router through its Cloudflare Tunnel, the people on your list come in without the admin password. The router checks each sign-in itself. It is off until you set it up on the **Cloudflare Tunnel** page, and the admin password always works. (admonstrator)
 - **Check a saved VPN server.** The menu of a profile in **Send Through a VPN** has **Check**: it tries that server on the side, and the VPN that you use stays on. For WireGuard. (ABovsh)
 - **The address of the pages is now `/linkwrt/`.** Your old bookmarks still work. (Format88)
 
@@ -22,6 +23,7 @@
 **Access point mode**
 
 - **You can pull the plug right after the switch.** The settings of your router are on its storage before anything changes, so the way back to router mode always has them.
+- **banIP and Device Control come back** when an access point is a router again. Before, banIP stayed off until the next restart.
 - **Switching without a main router:** the page says before the switch that the router goes back to router mode by itself when it finds none.
 
 **Internet and VPN**
@@ -60,4 +62,4 @@
 
 ## Thank you
 
-**@ABovsh**, for eight pull requests in this version, **@RaidObServer**, for weeks of measuring the WAN port of the Flint 4, **@stoli412**, for the exact steps of the DNS rule, **@Format88** and **@kit132**, for the link speed, the packages and the address, **@ytsymbaliuk**, for measuring the Wi-Fi power fix again, and **OzTech74L**, for the report about a phone as backup internet.
+**@ABovsh**, for eight pull requests in this version, **@RaidObServer**, for weeks of measuring the WAN port of the Flint 4, **@stoli412**, for the exact steps of the DNS rule, **@Format88** and **@kit132**, for the link speed, the packages and the address, **@ytsymbaliuk**, for measuring the Wi-Fi power fix again, **@admonstrator**, for signing in with Cloudflare Access, and **OzTech74L**, for the report about a phone as backup internet.

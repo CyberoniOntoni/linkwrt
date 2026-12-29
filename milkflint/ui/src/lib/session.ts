@@ -5,6 +5,13 @@ import { z } from 'zod';
 import { call, callAnonymous, exec, NULL_SESSION, onSessionExpired, setSessionId } from './ubus';
 
 const STORAGE_KEY = 'milkflint.session';
+/** Set by signing out, for this tab: a pass from Cloudflare Access would sign the person in again at once. */
+const SIGNED_OUT_KEY = 'milkflint.signed-out';
+/** Signs in with Cloudflare Access (features/cloudflared/cgi). With ?luci it opens LuCI, signed in. */
+const ACCESS_URL = '/cgi-bin/milkflint-cloudflared';
+export const ACCESS_LUCI_URL = `${ACCESS_URL}?luci`;
+/** Cloudflare answers this itself, on the tunnel's own host name: it takes the pass away and shows its signed-out page. */
+const ACCESS_LOGOUT_URL = '/cdn-cgi/access/logout';
 
 /**
  * The admin password earlier LinkWRT images gave a fresh install. A fresh
@@ -18,7 +25,14 @@ export type AdminPassword = 'none' | 'old-default' | 'set';
 
 export type SessionState =
   | { status: 'anonymous'; reason?: 'expired' | 'logged-out' }
-  | { status: 'authenticated'; id: string; username: string; adminPassword: AdminPassword };
+  | {
+      status: 'authenticated';
+      id: string;
+      username: string;
+      adminPassword: AdminPassword;
+      /** Signed in with Cloudflare Access, not with the password. */
+      access?: boolean | undefined;
+    };
 
 function readStored(): SessionState {
   try {
@@ -29,10 +43,12 @@ function readStored(): SessionState {
           id: z.string().length(32),
           username: z.string(),
           adminPassword: z.enum(['none', 'old-default', 'set']).default('set'),
+          access: z.boolean().optional(),
         })
         .safeParse(JSON.parse(raw));
       if (parsed.success) return { status: 'authenticated', ...parsed.data };
     }
+    if (sessionStorage.getItem(SIGNED_OUT_KEY) !== null) return { status: 'anonymous', reason: 'logged-out' };
   } catch {
     // Storage blocked or corrupt: start logged out.
   }
@@ -50,11 +66,13 @@ function update(next: SessionState): void {
     if (next.status === 'authenticated') {
       sessionStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ id: next.id, username: next.username, adminPassword: next.adminPassword }),
+        JSON.stringify({ id: next.id, username: next.username, adminPassword: next.adminPassword, access: next.access }),
       );
     } else {
       sessionStorage.removeItem(STORAGE_KEY);
     }
+    if (next.status === 'anonymous' && next.reason === 'logged-out') sessionStorage.setItem(SIGNED_OUT_KEY, '1');
+    else sessionStorage.removeItem(SIGNED_OUT_KEY);
   } catch {
     // Storage unavailable: the session just won't survive a reload.
   }
@@ -88,12 +106,84 @@ export async function login(username: string, password: string): Promise<void> {
   });
 }
 
+const accessErrors = ['off', 'none', 'invalid', 'expired', 'clock', 'keys', 'unlisted', 'busy'] as const;
+export type AccessError = (typeof accessErrors)[number];
+/** Why Cloudflare Access did not sign the person in. `email` is set for 'unlisted'. */
+export interface AccessRefusal {
+  error: AccessError;
+  email?: string | undefined;
+}
+const accessReply = z.union([
+  z.object({ sid: z.string().length(32) }),
+  z.object({ error: z.enum(accessErrors), email: z.string().optional() }),
+]);
+
+/** When Cloudflare Access last signed this tab in: a session that ends right after is not asked for again. */
+let accessAt = -Infinity;
+export function accessJustUsed(): boolean {
+  return performance.now() - accessAt < 30_000;
+}
+
+/**
+ * Signs in with the pass that the browser got from Cloudflare Access, if it has
+ * one. Undefined when that worked. No answer counts as 'off': a router without
+ * this, or one that is away, and the password's own error then says so.
+ */
+export async function loginWithAccess(signal?: AbortSignal): Promise<AccessRefusal | undefined> {
+  let answer: z.output<typeof accessReply>;
+  try {
+    const timeout = AbortSignal.timeout(25_000);
+    const res = await fetch(ACCESS_URL, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
+    });
+    answer = accessReply.parse(await res.json());
+  } catch {
+    return { error: 'off' };
+  }
+  if ('error' in answer) return answer;
+  // the person signed in with the password meanwhile
+  if (signal?.aborted === true || state.status === 'authenticated') return undefined;
+  const { sid } = answer;
+  setSessionId(sid);
+  const set = await call('milkflint.adminpassword', 'status', {}, z.object({ set: z.boolean() })).then(
+    (r) => r.set,
+    () => true,
+  );
+  accessAt = performance.now();
+  update({ status: 'authenticated', id: sid, username: 'root', adminPassword: set ? 'set' : 'none', access: true });
+  return undefined;
+}
+
 /** After the admin password changes. */
 export function setAdminPassword(adminPassword: AdminPassword): void {
   if (state.status === 'authenticated') update({ ...state, adminPassword });
 }
 
+/** Is Cloudflare between this page and the router? If not, nobody answers ACCESS_LOGOUT_URL. */
+async function throughCloudflare(): Promise<boolean> {
+  try {
+    const res = await fetch(window.location.pathname, {
+      method: 'HEAD',
+      cache: 'no-store',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(5_000),
+    });
+    // a redirect: the pass has expired, and Access asks for a new one
+    return res.type === 'opaqueredirect' || res.headers.has('cf-ray');
+  } catch {
+    return false;
+  }
+}
+
+/** Signs out. A session of Cloudflare Access ends at Cloudflare too, or the next visit would be signed in again. */
 export async function logout(): Promise<void> {
+  // asked first: once the session is gone, a page that notices would sign in again with the pass
+  const leave = state.status === 'authenticated' && state.access === true && (await throughCloudflare());
   // Also end any AdGuard Home router-login session: best-effort, and not waited for (the router
   // gives a hung AdGuard Home 2 s); keepalive lets it finish after the page moves on.
   void fetch('/cgi-bin/milkflint-adguardhome', {
@@ -111,6 +201,14 @@ export async function logout(): Promise<void> {
   } finally {
     update({ status: 'anonymous', reason: 'logged-out' });
   }
+  if (!leave) return;
+  // whoever comes back has signed in at Cloudflare again
+  try {
+    sessionStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // Storage blocked: nothing was kept.
+  }
+  window.location.assign(ACCESS_LOGOUT_URL);
 }
 
 function subscribe(listener: () => void): () => void {
