@@ -6,8 +6,13 @@
 # uses, when that is another one. It runs before the slow scripts (sqm, firewall).
 [ "$INTERFACE" = loopback ] && exit 0
 
-PROTO=99 # marks the routes of this script
-ip -4 route flush proto $PROTO
+# The route that this script made, to take away that one only. Never "ip route flush": the small ip
+# of a plain OpenWrt does not know "proto", and then it takes away every route of the router.
+MADE=/tmp/milkflint-vpn-line
+if [ -s "$MADE" ]; then
+	ip -4 route del $(cat "$MADE") 2>/dev/null
+	rm -f "$MADE"
+fi
 
 # Multi-WAN chooses the lines by itself
 /etc/init.d/mwan3 enabled 2>/dev/null && exit 0
@@ -29,5 +34,8 @@ ip -4 route show match "$server" | grep -qvE "^(default|$server) " && exit 0
 made=$(ip -4 route show "$server" proto static)
 case "$made" in
 	''|*"$line "*) ;;
-	*) ip -4 route add "$server" $line $onlink metric 1 proto $PROTO ;;
+	*)
+		route="$server $line $onlink metric 1"
+		ip -4 route add $route && echo "$route" >"$MADE"
+		;;
 esac

@@ -131,7 +131,7 @@ def image(rootfs: Path, bins: list[Path], root: Path = ROOT) -> list[str]:
     for device in router["devices"]:
         if not any(re.search(rf"{re.escape(device)}-squashfs-sysupgrade", b.name) for b in bins):
             out.append(f"no sysupgrade image of {device}")
-    out += page_problems(router, (rootfs / "www/milkflint/index.html").read_text())
+    out += page_problems(router, (rootfs / "www/linkwrt/index.html").read_text())
     own = {d.replace("_", ",", 1) + ".json" for d in router["devices"]}
     have = {f.name for f in (rootfs / "usr/share/milkflint/boards").glob("*.json")}
     out += [f"the image does not have the ports of {n}" for n in sorted(own - have)]

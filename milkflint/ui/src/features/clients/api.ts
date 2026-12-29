@@ -20,7 +20,7 @@ import {
 } from '@/lib/api/network';
 import { getConfig, list, type Section, str } from '@/lib/api/uci';
 import { apBand, getAccessPoints, stationSnr } from '@/lib/api/wireless';
-import { syncFirstSeen } from './devices-api';
+import { getWiredPorts, syncFirstSeen } from './devices-api';
 import { macKey, type FirstSeenStore } from './first-seen';
 import { iconsOf } from './icons';
 import { getMeshLinks } from './mesh';
@@ -48,6 +48,8 @@ export interface Device {
         node: string | undefined;
       }
     | undefined;
+  /** The port of a wired device, and its link in bit/s; behind a switch, the link to that switch. */
+  wired?: { port: string; rate: number } | undefined;
   /** Interface this address sits on: lan, guest, iot. Undefined with no address. */
   network: string | undefined;
   online: boolean;
@@ -100,7 +102,7 @@ function uciSubnets(network: readonly Section[]): Ipv4Subnet[] {
 }
 
 export async function loadClients(prev?: ClientsCounters): Promise<{ data: ClientsData; counters: ClientsCounters }> {
-  const [leases, hints, neighbors, aps, dhcp, network, milkflint, interfaces, mesh] = await Promise.all([
+  const [leases, hints, neighbors, aps, dhcp, network, milkflint, interfaces, mesh, ports] = await Promise.all([
     getLeases().catch(() => []),
     getHostHints().catch(() => ({})),
     getNeighbors().catch(() => []),
@@ -110,6 +112,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     getConfig('milkflint').catch(() => []),
     getInterfaces().catch(() => []),
     getMeshLinks(),
+    getWiredPorts(),
   ]);
   const icons = iconsOf(milkflint);
   const vlanLabels: Record<string, string> = {};
@@ -239,6 +242,8 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
       d.ip = str(host, 'ip') ?? d.ip;
     }
   }
+
+  for (const d of devices.values()) if (d.wifi === undefined && d.online) d.wired = ports.get(d.mac);
 
   const now = performance.now();
   const seconds = prev === undefined ? 0 : (now - prev.at) / 1000;

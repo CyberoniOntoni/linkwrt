@@ -95,7 +95,7 @@ export async function readMwan3Service(): Promise<Mwan3ServiceState> {
   }
 }
 
-async function readMwan3Status(): Promise<Mwan3StatusReply | undefined> {
+export async function readMwan3Status(): Promise<Mwan3StatusReply | undefined> {
   try {
     return await call('mwan3', 'status', {}, statusReplySchema);
   } catch (err) {

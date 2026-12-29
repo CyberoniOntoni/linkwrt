@@ -1,0 +1,84 @@
+#!/usr/bin/ucode
+// Looks for the devices on the main router's network, in access point mode (ui
+// feature "clients"). The plugin starts it when a page with devices is open, at
+// most once in five minutes. An empty packet to each address makes the kernel
+// ask who has it; the answers are in its neighbour table, where the pages read
+// them. Then it asks the DNS server of the LAN for their names, directly:
+// dnsmasq answers such a question about a home address by itself, with "no name".
+'use strict';
+
+import { mkdir, open, readfile, rename, writefile } from 'fs';
+import { connect } from 'ubus';
+import * as resolv from 'resolv';
+import * as rtnl from 'rtnl';
+import * as socket from 'socket';
+import * as n from '/usr/libexec/milkflint/lan-names.uc';
+
+// the kernel holds a limited number of open questions
+const AT_ONCE = 64;
+
+mkdir('/tmp/milkflint');
+const lock = open(`${n.STATE}.lock`, 'w');
+if (!lock?.lock('xn') || !n.is_ap())
+	exit(0);
+
+const bus = connect();
+const st = bus?.call('network.interface.lan', 'status', {});
+bus?.disconnect();
+const own = st?.['ipv4-address']?.[0];
+const dev = st?.l3_device;
+if (st?.up != true || own == null || dev == null)
+	exit(0);
+
+const sock = socket.create(socket.AF_INET, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK);
+const all = n.addresses(own.address, own.mask);
+for (let i = 0; sock && i < length(all); i += AT_ONCE) {
+	for (let ip in slice(all, i, i + AT_ONCE))
+		sock.send('', 0, { address: ip, port: 9 });
+	sleep(1200);
+}
+sock?.close();
+sleep(1500);
+
+const found = {}, wanted = {};
+for (let e in rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_INET }) ?? []) {
+	// 0x20: it didn't answer
+	if (e.dev != dev || !e.lladdr || e.lladdr == '00:00:00:00:00:00' || ((e.state ?? 0) & 0x20))
+		continue;
+	const mac = lc(e.lladdr);
+	if (!n.is_device(mac, e.dst, own.address, own.mask))
+		continue;
+	found[mac] ??= {};
+	found[mac][e.dst] = null;
+	wanted[n.reverse_name(e.dst)] = [ mac, e.dst ];
+}
+
+let gateway = null;
+for (let r in st.route ?? [])
+	if (r.target == '0.0.0.0' && r.mask == 0)
+		gateway ??= r.nexthop;
+for (let server in n.servers(st['dns-server'], gateway)) {
+	const names = filter(keys(wanted), (q) => found[wanted[q][0]][wanted[q][1]] == null);
+	for (let i = 0; i < length(names); i += AT_ONCE) {
+		let answers;
+		try {
+			answers = resolv.query(slice(names, i, i + AT_ONCE), { type: [ 'PTR' ], nameserver: [ server ], timeout: 3000, retries: 2 });
+		}
+		catch (e) {
+			// no answer: the next server
+		}
+		for (let q, a in answers ?? {})
+			if (wanted[q])
+				found[wanted[q][0]][wanted[q][1]] = n.clean_name(a?.PTR?.[0]);
+	}
+}
+
+let before;
+try {
+	before = json(readfile(n.STATE) ?? 'null')?.hosts;
+}
+catch (e) {
+	before = null;
+}
+if (writefile(`${n.STATE}.tmp`, sprintf('%J', { hosts: n.merge(before, found, time()) })) != null)
+	rename(`${n.STATE}.tmp`, n.STATE);

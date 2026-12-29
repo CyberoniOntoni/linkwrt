@@ -121,18 +121,18 @@ test('ports of uhttpd’s listen addresses', () => {
   assert.equal(portOf('8443'), 8443);
   assert.equal(portOf('[fd00::1]'), undefined);
   assert.equal(portOf('0.0.0.0:99999'), undefined);
-  assert.equal(pageUrl('https', '192.168.1.1', DEFAULT_LISTEN), 'https://192.168.1.1/milkflint/#/https');
-  assert.equal(pageUrl('https', '192.168.1.1', ['192.168.1.1:8443']), 'https://192.168.1.1:8443/milkflint/#/https');
-  assert.equal(pageUrl('http', '[fd00::1]', ['[::]:80']), 'http://[fd00::1]/milkflint/#/https');
+  assert.equal(pageUrl('https', '192.168.1.1', DEFAULT_LISTEN), 'https://192.168.1.1/linkwrt/#/https');
+  assert.equal(pageUrl('https', '192.168.1.1', ['192.168.1.1:8443']), 'https://192.168.1.1:8443/linkwrt/#/https');
+  assert.equal(pageUrl('http', '[fd00::1]', ['[::]:80']), 'http://[fd00::1]/linkwrt/#/https');
 });
 
 test('a save that takes away the page’s protocol says where it carries on', () => {
   const http = { protocol: 'http:', hostname: '192.168.1.1' };
   const https = { protocol: 'https:', hostname: '192.168.1.1' };
-  assert.equal(moveTo({ https: true, redirect: true }, stock, http), 'https://192.168.1.1/milkflint/#/https');
-  assert.equal(moveTo({ https: false, redirect: false }, stock, https), 'http://192.168.1.1/milkflint/#/https');
+  assert.equal(moveTo({ https: true, redirect: true }, stock, http), 'https://192.168.1.1/linkwrt/#/https');
+  assert.equal(moveTo({ https: false, redirect: false }, stock, https), 'http://192.168.1.1/linkwrt/#/https');
   // HTTPS turned on with the redirect: OpenWrt's port
-  assert.equal(moveTo({ https: true, redirect: true }, { ...stock, listen: [] }, http), 'https://192.168.1.1/milkflint/#/https');
+  assert.equal(moveTo({ https: true, redirect: true }, { ...stock, listen: [] }, http), 'https://192.168.1.1/linkwrt/#/https');
   // nothing the page is on goes away
   assert.equal(moveTo({ https: true, redirect: false }, stock, http), undefined);
   assert.equal(moveTo({ https: false, redirect: false }, stock, http), undefined);

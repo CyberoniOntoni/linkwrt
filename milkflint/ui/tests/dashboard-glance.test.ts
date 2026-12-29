@@ -3,7 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { devicesGlance, internetGlance, responsivenessGlance, wifiGlance } from '@/features/dashboard/glance';
+import { radioOff } from '@/features/dashboard/model';
 import type { Dashboard } from '@/features/dashboard/use-dashboard';
+import type { RadioStatus } from '@/lib/api/wireless';
 import type { Sample } from '@/features/network-quality/api';
 
 type D = Dashboard;
@@ -27,6 +29,24 @@ test('internet: online, offline, not set up, and the main router in access point
   );
   const apDown = internetGlance(dash({ lan: { up: false } }), true);
   assert.deepEqual([apDown.value, apDown.tone], ['Not connected', 'destructive']);
+});
+
+test('a Wi-Fi uplink alone is off for Home, but a network that failed to start is down', () => {
+  const sta = { config: { mode: 'sta' } };
+  const ap = { config: { mode: 'ap' } };
+  const glance = (interfaces: RadioStatus['interfaces']) => {
+    const off = radioOff({ up: true, interfaces });
+    const radios = [
+      { off, up: false },
+      { off: false, up: true },
+    ];
+    return wifiGlance(dash({ radios }));
+  };
+  assert.equal(glance([sta]).value, 'On');
+  assert.equal(glance([sta, { config: { mode: 'ap', disabled: true } }]).value, 'On');
+  assert.equal(glance([sta, ap]).value, '1 band down');
+  assert.equal(radioOff({ up: false, interfaces: [{}] }), false);
+  assert.equal(radioOff({ up: true, interfaces: [] }), true);
 });
 
 test('wi-fi: off, on, and a band that is down', () => {

@@ -62,6 +62,13 @@ start_service() {
 		[ "$(uci -q get milkflint.mode.mode)" != ap ] || /etc/init.d/adguardhome stop 2> /dev/null
 		return 0
 	fi
+	# LinkUI 1.0.0 turned it on without telling the service of OpenWrt where its settings are
+	if [ -e /usr/share/milkflint/addon ] && [ "$(uci -q get adguardhome.config.config_file)" != /srv/adguardhome/AdGuardHome.yaml ]; then
+		uci set adguardhome.config.config_file=/srv/adguardhome/AdGuardHome.yaml
+		uci set adguardhome.config.work_dir=/srv/adguardhome
+		uci commit adguardhome
+		/etc/init.d/adguardhome restart
+	fi
 	# back from access point mode, say
 	/etc/init.d/adguardhome running || /etc/init.d/adguardhome start
 	procd_open_instance monitor

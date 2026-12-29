@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-react';
 import { NeedsPackage } from '@/components/needs-package';
 import { AddonCard } from '@/features/upgrade/addon-card';
+import { packagesThere } from '@/lib/packages-there';
 import type * as Ubus from '@/lib/ubus';
 
 const call = vi.hoisted(() => vi.fn<(object: string, method: string, args: Record<string, unknown>) => Promise<unknown>>());
@@ -47,6 +48,14 @@ test('on LinkWRT the page says it in its own words', async () => {
     </NeedsPackage>,
   );
   await expect.element(screen.getByText('Upgrade the firmware')).toBeVisible();
+  expect(call).not.toHaveBeenCalled();
+});
+
+test('a page asks if its packages are there, and LinkWRT has them all', async () => {
+  call.mockResolvedValue({ there: false });
+  expect(await packagesThere('speed-limit', true)).toBe(false);
+  call.mockClear();
+  expect(await packagesThere('speed-limit', false)).toBe(true);
   expect(call).not.toHaveBeenCalled();
 });
 

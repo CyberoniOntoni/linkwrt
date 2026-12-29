@@ -28,6 +28,9 @@ export async function refreshRouterMode(): Promise<void> {
   }
 }
 
+/** The mode as last heard, outside of a component. */
+export const routerModeNow = (): RouterMode | undefined => mode;
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

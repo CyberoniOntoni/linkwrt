@@ -8,6 +8,7 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   ChevronDownIcon,
+  EllipsisIcon,
   EyeIcon,
   EyeOffIcon,
   FileUpIcon,
@@ -18,11 +19,23 @@ import {
   Undo2Icon,
   XIcon,
 } from 'lucide-react';
-import { Fragment, type ReactElement, type ReactNode, useCallback, useId, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  createContext,
+  Fragment,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
+import { useDismiss } from '@/components/layout/dismiss';
 import { PageHeader } from '@/components/layout/page-header';
 import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
@@ -80,10 +93,9 @@ import {
   type ProfileStore,
   profileFromForm,
   renameProfile,
-  syncActiveProfile,
   upsertProfile,
 } from './profiles';
-import { saveProfiles } from './profiles-api';
+import { checkProfile, type ProfileCheck, saveAndApplyProfiles } from './profiles-api';
 import { CLIENT, CLIENT_BYPASS4, CLIENT_BYPASS_DHCP, CLIENT_META, CLIENT_PEER, CLIENT_TABLE } from './sections';
 
 function ImportDialog({
@@ -599,6 +611,70 @@ function ServerFields({
 
 const SERVER_ERRORS = ['disguise', 'host', 'port', 'public', 'private', 'psk', 'addresses', 'mtu'];
 
+function checkBadge(answer: ProfileCheck | undefined): ReactElement {
+  if (answer === undefined) return <Badge variant="secondary">Checking…</Badge>;
+  if (answer.state === 'error') return <Badge variant="warning">Couldn’t check. {answer.reason}</Badge>;
+  if (answer.state === 'dns') return <Badge variant="warning">Server name not found</Badge>;
+  const label = { ready: 'Ready', silent: 'Not answering', blocked: 'Answers, but no traffic' }[answer.state];
+  return (
+    <Badge variant={answer.state === 'ready' ? 'secondary' : 'warning'}>
+      {label} · {answer.device}
+    </Badge>
+  );
+}
+
+const CloseMenu = createContext<() => void>(() => undefined);
+
+function MenuItem({ onClick, ...props }: ComponentProps<typeof Button>): ReactElement {
+  const close = useContext(CloseMenu);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      {...props}
+      onClick={(event) => {
+        close();
+        onClick?.(event);
+      }}
+    />
+  );
+}
+
+function ProfileMenu({ name, children }: { name: string; children: ReactNode }): ReactElement {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useDismiss(open, setOpen, root);
+  return (
+    <div ref={root} className="relative">
+      <Button
+        ref={button}
+        variant="ghost"
+        size="sm"
+        aria-label={name}
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        <EllipsisIcon />
+      </Button>
+      {open && (
+        <div className="absolute top-full right-0 z-50 flex flex-col rounded-lg border bg-popover p-1 shadow-lg">
+          <CloseMenu
+            value={() => {
+              button.current?.focus();
+              setOpen(false);
+            }}
+          >
+            {children}
+          </CloseMenu>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function VpnClientPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadClient);
   const [edit, setEdit] = useState<ClientForm>();
@@ -612,11 +688,17 @@ export function VpnClientPage(): ReactElement {
   const renew = useRef(false);
   const restartBanip = useRef(false);
   const [profileError, setProfileError] = useState<string>();
-  const profilesFailed = useRef(false);
+  const [checks, setChecks] = useState<Map<string, ProfileCheck | undefined>>(new Map());
+  const checking = [...checks.values()].includes(undefined);
+  const check = async (id: string): Promise<void> => {
+    setChecks((previous) => new Map(previous).set(id, undefined));
+    const result = await checkProfile(id).catch((): ProfileCheck => ({ state: 'error', reason: 'Couldn’t reach the router.' }));
+    setChecks((previous) => new Map(previous).set(id, result));
+  };
   const onApplied = useCallback(() => {
+    setChecks(new Map());
     setEdit(undefined);
-    if (!profilesFailed.current) setProfilesEdit(undefined);
-    profilesFailed.current = false;
+    setProfilesEdit(undefined);
     setImported(undefined);
     // a new server, keys or port on a tunnel that was already up
     const refresh = () => {
@@ -640,12 +722,13 @@ export function VpnClientPage(): ReactElement {
 
   const saved = data?.form;
   const form = edit ?? saved;
-  const profiles = profilesEdit ?? data?.profiles;
+  const profiles = data?.profiles === undefined ? undefined : (profilesEdit ?? data.profiles);
   const errors: Errors = form === undefined || data === undefined ? {} : validate(form, data);
   const dirty =
     (edit !== undefined && JSON.stringify(edit) !== JSON.stringify(saved)) ||
     (profilesEdit !== undefined && JSON.stringify(profilesEdit) !== JSON.stringify(data?.profiles));
-  const invalid = Object.keys(errors).length > 0;
+  const turningOff = saved?.enabled === true && form?.enabled === false;
+  const invalid = profiles === undefined ? !turningOff : Object.keys(errors).length > 0;
   const fix = data === undefined || dirty ? [] : drift(data);
   const running = status?.interfaces.find((i) => i.name === CLIENT);
   // the router's clock, which the handshakes are on
@@ -665,7 +748,7 @@ export function VpnClientPage(): ReactElement {
     const conf = parseConf(text);
     if ('error' in conf) return `That isn’t a WireGuard config this page can use: ${conf.error}`;
     if (isDisguised(conf.disguise) && data?.amneziawg !== true)
-      return 'That config is for AmneziaWG, which this firmware doesn’t have. Upgrade the firmware, or ask your provider for a plain WireGuard config.';
+      return 'That config is for AmneziaWG, which this router doesn’t have. Ask your provider for a plain WireGuard config.';
     // a first config turns it on: that's what it's for
     const next = { ...fromConf(form, conf), enabled: form.enabled || blank };
     const notes: string[] = [];
@@ -724,14 +807,16 @@ export function VpnClientPage(): ReactElement {
             profileError !== undefined
               ? {
                   phase: 'failed',
-                  tone: state.phase === 'done' ? 'warning' : 'destructive',
-                  title: state.phase === 'done' ? 'Saved, but profiles didn’t update' : 'Couldn’t save profiles',
-                  hint: state.phase === 'done' ? 'Your WireGuard settings were saved. Try saving the profiles again.' : undefined,
+                  tone: 'destructive',
+                  title: 'Couldn’t save profiles',
                   message: profileError,
                 }
               : state
           }
         />
+        {data !== undefined && data.profiles === undefined && (
+          <LoadError error="Couldn’t read VPN profiles. You can still turn the VPN off." retry={reload} />
+        )}
         {error !== undefined && data === undefined ? (
           <LoadError error={error} retry={reload} />
         ) : loading || data === undefined || form === undefined || saved === undefined || conn === undefined ? (
@@ -872,6 +957,7 @@ export function VpnClientPage(): ReactElement {
                                   <div className="flex flex-wrap items-center gap-2">
                                     <span className="font-medium">{p.name}</span>
                                     {active && <Badge variant="success">Active</Badge>}
+                                    {!dirty && checks.has(p.id) && <span role="status">{checkBadge(checks.get(p.id))}</span>}
                                   </div>
                                   <p className="truncate font-mono text-xs text-muted-foreground">
                                     {p.endpointHost === '' ? 'No server yet' : `${p.endpointHost}:${p.endpointPort}`}
@@ -892,32 +978,40 @@ export function VpnClientPage(): ReactElement {
                                       Activate
                                     </Button>
                                   )}
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => {
-                                      setRenameId(p.id);
-                                      setRenameValue(p.name);
-                                    }}
-                                  >
-                                    Rename
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-destructive hover:bg-destructive-subtle hover:text-destructive"
-                                    disabled={profiles.profiles.length <= 1 && active}
-                                    onClick={() => {
-                                      const next = deleteProfile(profiles, p.id);
-                                      setProfiles(next);
-                                      const nextActive = next.profiles.find((x) => x.id === next.active);
-                                      if (nextActive !== undefined && p.id === profiles.active)
-                                        setEdit(applyProfile(form, nextActive));
-                                    }}
-                                  >
-                                    <Trash2Icon />
-                                    Delete
-                                  </Button>
+                                  <ProfileMenu name={p.name}>
+                                    {status?.client?.can_check === true && !active && !isDisguised(p.disguise) && (
+                                      <MenuItem
+                                        disabled={dirty || checking}
+                                        onClick={() => {
+                                          void check(p.id);
+                                        }}
+                                      >
+                                        Check
+                                      </MenuItem>
+                                    )}
+                                    <MenuItem
+                                      onClick={() => {
+                                        setRenameId(p.id);
+                                        setRenameValue(p.name);
+                                      }}
+                                    >
+                                      Rename
+                                    </MenuItem>
+                                    <MenuItem
+                                      className="text-destructive hover:bg-destructive-subtle hover:text-destructive"
+                                      disabled={profiles.profiles.length <= 1 && active}
+                                      onClick={() => {
+                                        const next = deleteProfile(profiles, p.id);
+                                        setProfiles(next);
+                                        const nextActive = next.profiles.find((x) => x.id === next.active);
+                                        if (nextActive !== undefined && p.id === profiles.active)
+                                          setEdit(applyProfile(form, nextActive));
+                                      }}
+                                    >
+                                      <Trash2Icon />
+                                      Delete
+                                    </MenuItem>
+                                  </ProfileMenu>
                                 </div>
                               </li>
                             );
@@ -1215,27 +1309,21 @@ export function VpnClientPage(): ReactElement {
         busy={state.phase === 'applying'}
         invalid={invalid}
         onSave={() => {
-          if (data === undefined || form === undefined || profiles === undefined) return;
-          const synced = syncActiveProfile(profiles, form);
-          const applied = summary(data.exists ? data.form : undefined, form, data);
-          const changes = toChanges(form, data);
+          if (data === undefined || form === undefined || (profiles === undefined && !turningOff)) return;
+          const next = profiles === undefined ? { ...data.form, enabled: false } : form;
+          const applied = summary(data.exists ? data.form : undefined, next, data);
+          const changes = toChanges(next, data);
           renew.current =
             form.enabled &&
             changes.some((c) => c.config === 'network' && 'section' in c && c.section === clientPeer(form, data).name);
-          void (async () => {
-            let profilesSaved = true;
-            try {
-              await saveProfiles(synced);
-              setProfilesEdit(synced);
-              setProfileError(undefined);
-            } catch (err) {
-              profilesSaved = false;
-              profilesFailed.current = true;
-              setProfileError(errorMessage(err));
-            }
+          void saveAndApplyProfiles(profiles, next, async (synced) => {
+            setProfilesEdit(synced);
+            setProfileError(undefined);
             const ok = await apply(changes, withSqmSync(changes, { note: applied.join(' ') }));
-            if (ok && profilesSaved) setProfilesEdit(undefined);
-          })();
+            if (ok) setProfilesEdit(undefined);
+          }).catch((err: unknown) => {
+            setProfileError(errorMessage(err));
+          });
         }}
         onRevert={() => {
           setEdit(undefined);

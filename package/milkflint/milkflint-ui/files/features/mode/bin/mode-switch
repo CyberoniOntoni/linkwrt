@@ -164,10 +164,17 @@ function set_mode(c, m) {
 	c.set('milkflint', 'mode', 'mode', m);
 }
 
-function commit(c) {
-	for (let cfg in CONFIGS)
-		if (access(`/etc/config/${cfg}`))
-			c.commit(cfg);
+// The kept router settings are on the disk before the settings they were taken
+// from change, and go only once those are back: people pull the plug right
+// after the switch, to carry the router to its new place.
+function commit(c, target) {
+	const others = filter(CONFIGS, (cfg) => cfg != SAVED);
+	for (let part in (target == 'ap') ? [ [ SAVED ], others ] : [ others, [ SAVED ] ]) {
+		for (let cfg in part)
+			if (access(`/etc/config/${cfg}`))
+				c.commit(cfg);
+		system('sync');
+	}
 }
 
 function to_ap(req) {
@@ -303,7 +310,7 @@ function to_ap(req) {
 	for (let w in wifi)
 		c.set('wireless', w, 'disabled', '1');
 	set_mode(c, 'ap');
-	commit(c);
+	commit(c, 'ap');
 	return null;
 }
 
@@ -401,7 +408,7 @@ function to_router() {
 	set_mode(c, 'router');
 	for (let s in [ 'network_lan', 'network_wan', 'network_wan6', 'dhcp_lan', 'mode' ])
 		c.delete(SAVED, s);
-	commit(c);
+	commit(c, 'router');
 	return null;
 }
 
@@ -487,6 +494,7 @@ function put_back() {
 		else
 			unlink(path);
 	}
+	system('sync');
 	apply();
 }
 

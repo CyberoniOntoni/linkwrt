@@ -12,8 +12,8 @@ start() {
 get() {
 	local try=0
 	while [ $try -lt 120 ] && [ ! -e /usr/share/milkui/addon ]; do
-		apk --wait 300 update >/dev/null 2>&1
-		if apk --wait 300 add milkui >/tmp/milkui-back.log 2>&1; then
+		apk --timeout 15 --wait 300 update >/dev/null 2>&1
+		if apk --timeout 15 --wait 300 add milkui >/tmp/milkui-back.log 2>&1; then
 			logger -t milkui 'LinkUI is back after the upgrade of OpenWrt'
 			rm -f /tmp/milkui-back.log
 			return 0

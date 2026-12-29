@@ -67,9 +67,8 @@ export function AfterUpgradeCard({ changed }: { changed: unknown }): ReactElemen
         )}
         {data.enabled && data.added.some((p) => p.file && !p.copy) && (
           <p className="text-sm text-muted-foreground">
-            A package that does not come back was installed from a file outside this page. Install it from its file under{' '}
-            <strong className="font-medium text-foreground">Install New</strong>, and the router keeps a copy for the next
-            upgrade.
+            The router has no copy of the file that this package came from. Install it once more, the same way or under{' '}
+            <strong className="font-medium text-foreground">Install New</strong>, and it comes back after the next upgrade.
           </p>
         )}
         <Field

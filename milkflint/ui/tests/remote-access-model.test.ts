@@ -230,6 +230,15 @@ test('a device with no private key here, or paused, is written as it is', () => 
   assert.equal(v['description'], undefined);
 });
 
+test('its intercept that a person turned off stays off at a save, and is no reason to save (LinkWRT#40)', () => {
+  const f = form();
+  const present = onRouter(f, { dnsIntercept: true });
+  present.firewall = present.firewall.map((s) =>
+    s['.name'] === 'milkflint_dns_intercept_wg_in' ? Object.assign({}, s, { enabled: '0' }) : s,
+  );
+  assert.deepEqual(toChanges(f, data(f, { present, dnsIntercept: true, exists: true })), []);
+});
+
 test('the DNS page’s intercept comes along while it’s on, and goes with the zone', () => {
   const on = wanted(form(), data(form(), { dnsIntercept: true }));
   assert.equal(get(on, 'milkflint_dns_intercept_wg_in').values['src'], 'wg_in');

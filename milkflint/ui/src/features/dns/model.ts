@@ -288,21 +288,24 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
     ),
   );
 
-  // one redirect per zone: the home network's and each guest network's; none
+  // one redirect per zone: the home network's and each guest network's; one that a person turned off
+  // under Port Forwards stays off, until the switch itself is turned on; none
   // while devices use another server, whose own lookups it would catch too
   const wanted = f.intercept && !f.devices.own ? data.interceptZones : [];
+  const turnedOn = !data.form.intercept || data.form.devices.own;
   const ownDns = new Set(data.ownDnsZones.map(interceptSection));
   for (const zone of wanted) {
     const s = data.intercepts.find((x) => x.section === interceptSection(zone));
     if (s === undefined) changes.push(addIntercept(zone));
-    else if (!s.enabled) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
+    else if (!s.enabled && turnedOn)
+      changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
   }
   // turned off, or its guest network is gone (preserve custom VLAN intercepts while intercept is on)
   const keep = new Set(wanted.map(interceptSection));
   for (const s of data.intercepts) {
     const isCustomVlanIntercept = s.section.startsWith('milkflint_dns_intercept_vlan');
     if (f.intercept && !f.devices.own && isCustomVlanIntercept && !ownDns.has(s.section)) {
-      if (!s.enabled) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
+      if (!s.enabled && turnedOn) changes.push({ op: 'set', config: 'firewall', section: s.section, values: { enabled: '1' } });
       continue;
     }
     if (!keep.has(s.section)) changes.push({ op: 'delete', config: 'firewall', section: s.section });

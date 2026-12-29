@@ -131,6 +131,7 @@ const configs = {
     banip: { '.type': 'banip', '.name': 'banip', '.index': 7, wg_through: '0', country_mode: 'block', country_source: 'ipdeny' },
   },
   network: {
+    modem: { '.type': 'interface', '.name': 'modem', '.index': 40, proto: 'dhcp', device: 'eth2', metric: '20' },
     loopback: {
       '.type': 'interface',
       '.name': 'loopback',
@@ -536,6 +537,14 @@ function interfaceDump() {
         'ipv6-address': [{ address: 'fd00:milk:flint::1', mask: 64 }],
         route: [],
         'dns-server': [],
+      },
+      {
+        interface: 'modem',
+        up: true,
+        proto: 'dhcp',
+        device: 'eth2',
+        l3_device: 'eth2',
+        route: [],
       },
       {
         interface: 'wan',
@@ -1857,12 +1866,27 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.modem status':
       return {
         devices: [
+          { netdev: 'eth2', proto: 'dhcp', control: '', maker: 'Huawei', product: 'E8372', usb_id: '12d1:0001' },
           { netdev: 'usb0', proto: 'dhcp', control: '', maker: 'Google', product: 'Pixel 9', usb_id: '18d1:4eeb' },
           { netdev: 'wwan0', proto: 'qmi', control: '/dev/cdc-wdm0', maker: 'Quectel', product: 'EG25-G', usb_id: '2c7c:0125' },
         ],
         iphone: false,
         pairing: 'off',
         dialers: { qmi: true, mbim: true },
+      };
+    case 'milkflint.modem signal':
+      return {
+        age: 2,
+        reading: {
+          generation: '4G',
+          network: 'LTE',
+          dbm: -96,
+          sinr: 11,
+          operator: 'Mobile',
+          roaming: false,
+          bytes: 2576980378,
+          connected: true,
+        },
       };
     case 'milkflint.mwan3 service':
       return { installed: true, enabled: true, running: true };

@@ -86,6 +86,11 @@ export function DeviceSheet({
           </InfoRow>
         )}
         <InfoRow label="Address">{device.ip === undefined ? 'None yet' : <span className="font-mono">{device.ip}</span>}</InfoRow>
+        {device.wired !== undefined && (
+          <InfoRow label="Link speed">
+            {formatBitrate(device.wired.rate)} on <span className="font-mono">{device.wired.port}</span>
+          </InfoRow>
+        )}
         <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
         {(device.down !== undefined || device.up !== undefined) && (
           <InfoRow label="Live speed">{formatLiveSpeed(device.down, device.up, formatBitrate) ?? '—'}</InfoRow>
