@@ -26,6 +26,11 @@ One row per decision, grouped by phase. Code and briefs point here instead of re
 | C3 | Which init script runs it? | MilkFlint's own, `milkflint-cloudflared`. The package's script puts the token on the command line and in `/etc/config/cloudflared`. Ours passes `--token-file`. The package's script stays at `enabled 0`. |
 | C4 | Where is the token? | `/etc/milkflint/cloudflared.token`, 0600 in a 0700 folder, listed in `keep.d/milkflint`, where `scripts/check-milkflint.py` guards the line. |
 | C5 | Which tunnels? | Those managed in the Cloudflare dashboard, by token. Tunnels described in a local `config.yml` are not supported, and that file is not read. |
+| C6 | Can Cloudflare Access replace the sign-in page? | Yes, off by default. The router checks the pass itself: signature (RS256), team, AUD tag, and time. The admin password keeps working everywhere. |
+| C7 | Who gets in? | Only email addresses on a list on the router, on top of the policy in Cloudflare, so a policy that is too open gives nobody root. Service tokens have no address and are refused. Taking an address off the list, changing the team or the AUD tag, or turning this off ends the sessions it started. Otherwise a session lives like one of the password: until sign-out, or an hour without use, also when the pass ends earlier. Signing out in LinkWRT also sends the browser to `/cdn-cgi/access/logout`, because the pass would sign the person in again. Cloudflare then ends the session for all applications of the team; it offers no way to end just one. |
+| C8 | What does the router ask Cloudflare for? | The public keys of the team, from `<team>.cloudflareaccess.com`, and only while this is on or being set up. They stay in RAM. |
+| C9 | What about LuCI? | The button on **LuCI Access** signs in there too. A direct visit to `/cgi-bin/luci/` still shows LuCI's own sign-in page, and none of LuCI's files change. |
+| C10 | Where does the pass come from? | The `CF_Authorization` cookie. Cloudflare prefers its request header, but uhttpd does not hand that header to a CGI, and a handler that can read it needs a change to the web server's settings and a restart. Both carry the same signed token. Without the cookie, the sign-in page asks for the password. |
 
 ## Phase "MilkUI" (package for someone's own OpenWrt)
 

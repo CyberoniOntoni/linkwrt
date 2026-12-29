@@ -376,7 +376,7 @@ return {
 				unlink(NEED_STATE);
 				writefile(NEED_STATE + '.page', page);
 				// also after a failure: the program itself can be there already, and it must not run by itself
-				const off = what.off ? `; r=$?; [ ! -x /etc/init.d/${what.off} ] || { /etc/init.d/${what.off} stop; /etc/init.d/${what.off} disable; }; [ $r = 0 ]` : '';
+				const off = what.off ? `; r=$?; /usr/libexec/milkflint/service-off ${what.off}; [ $r = 0 ]` : '';
 				const then = (what.then ? ` && { ${what.then} >/dev/null 2>&1; true; }` : '');
 				const log = NEED_STATE + '.log';
 				// the internet can be away for a moment, for example after a save of a network page: three tries

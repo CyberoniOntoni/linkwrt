@@ -412,6 +412,8 @@ let luciOn = false;
 let luciUntil = null;
 let tailscaleOn = false;
 const tunnel = { installed: false, enabled: false, token: false };
+// MOCK_ACCESS=unlisted or =in: what the sign-in with Cloudflare Access answers
+const access = { enabled: false, team: '', aud: '', emails: [], has_keys: false, last_time: 0, last_email: '' };
 let adguardOn = false;
 let lcdMode = 'on';
 let tuningSteering = '1';
@@ -2051,7 +2053,12 @@ function milkflintStub(object, method, params = {}) {
     case 'milkflint.cloudflared status':
     case 'milkflint.cloudflared set_enabled':
     case 'milkflint.cloudflared set_token':
+    case 'milkflint.cloudflared set_access':
+    case 'milkflint.cloudflared set_access_settings':
     case 'milkflint.cloudflared install':
+      if (method === 'set_access') access.enabled = params.enabled === true;
+      if (method === 'set_access_settings')
+        Object.assign(access, { team: params.team, aud: params.aud, emails: params.emails, has_keys: true });
       if (method === 'install') tunnel.installed = true;
       if (method === 'set_enabled') tunnel.enabled = params.enabled === true;
       if (method === 'set_token') {
@@ -2069,6 +2076,7 @@ function milkflintStub(object, method, params = {}) {
         connections: tunnel.enabled ? 4 : 0,
         error_time: 0,
         error_text: '',
+        access,
         refused: '',
       };
     case 'milkflint.tailscale status':
@@ -2668,6 +2676,26 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ error: String(err) }));
       }
     });
+    return;
+  }
+  if (req.url === '/cdn-cgi/access/logout' && process.env.MOCK_ACCESS) {
+    // Cloudflare answers this, not the router
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><title>Cloudflare Access</title><p>Stand-in for Cloudflare’s signed-out page');
+    return;
+  }
+  if (req.url === '/cgi-bin/milkflint-cloudflared' && req.method === 'POST') {
+    const answer = { in: { sid: sessionId() }, unlisted: { error: 'unlisted', email: 'partner@example.com' } }[
+      process.env.MOCK_ACCESS
+    ] ?? { error: 'off' };
+    if (answer.sid) sessions.add(answer.sid);
+    setTimeout(
+      () => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(answer));
+      },
+      Number(process.env.MOCK_ACCESS_MS ?? 0),
+    );
     return;
   }
   if (req.url === '/cgi-bin/milkflint-device-control' && req.method === 'POST') {

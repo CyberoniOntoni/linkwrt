@@ -57,12 +57,12 @@ WITHOUT = {("features", "lcd-setup"), ("features", "apk-pins"), ("features", "st
 ACTS = ("init", "uci-defaults", "uci-defaults-migrate", "uci-defaults-upgrade", "preinit", "upgrade.sh", "apk-hook")
 DEPENDS = """luci-base rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci rpcd-mod-rpcsys rpcd-mod-ucode cgi-io
     uhttpd uhttpd-mod-ubus uhttpd-mod-ucode ucode ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-uloop
-    ucode-mod-io ucode-mod-resolv ucode-mod-nl80211 ucode-mod-socket ucode-mod-rtnl""".split()
+    ucode-mod-io ucode-mod-resolv ucode-mod-nl80211 ucode-mod-socket ucode-mod-rtnl ucode-mod-digest""".split()
 # What must not be in the result: a name, an image or a link of the firmware.
 LEFTOVERS = re.compile(rb"milk-?flint|linkwrt|flint ?4|be14000|MT7988", re.I)
 # How the pages and the updater tell an image of LinkWRT from others: they need its name.
 ITS_FILES = (rb"wanted = `linkwrt-${", rb"PROJECT = 'REFFIXX/LinkWRT'", rb"/^(?:linkwrt|milk(?:flint|beryl|brume))/i", rb"/linkwrt|milk(?:flint|beryl|brume)/")
-MODULES = {"fs", "uci", "ubus", "uloop", "io", "resolv", "nl80211", "socket", "rtnl"}
+MODULES = {"fs", "uci", "ubus", "uloop", "io", "resolv", "nl80211", "socket", "rtnl", "digest"}
 
 
 def fail(message: str) -> None:

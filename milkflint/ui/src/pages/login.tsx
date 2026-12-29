@@ -1,21 +1,88 @@
 // Signing in: LinkWRT's mark and name, the admin password, and what a new
 // or reset router asks for (nothing: it has no password until one is set,
 // so anyone on a cable can sign in meanwhile).
-import { ArrowRightIcon, LoaderCircleIcon } from 'lucide-react';
-import { type ReactElement, type SyntheticEvent, useState } from 'react';
+import { ArrowRightIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
+import { type ReactElement, type SyntheticEvent, useEffect, useState } from 'react';
 import { Logo, Wordmark } from '@/components/layout/sidebar';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
+import { Note } from '@/components/note';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { login } from '@/lib/session';
+import { type AccessRefusal, accessJustUsed, login, loginWithAccess } from '@/lib/session';
 import { UbusError, UbusStatus, UnreachableError } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
 
+/** What to say when Cloudflare Access did not sign the person in, or nothing where the password is the usual way in. */
+function refusalText({ error, email }: AccessRefusal): string | undefined {
+  switch (error) {
+    case 'off':
+    case 'none':
+      return undefined;
+    case 'unlisted':
+      return `${email ?? 'Your address'} is not on this router’s list. Sign in with the admin password. You can add the address on the Cloudflare Tunnel page.`;
+    case 'expired':
+      return 'Your Cloudflare sign-in has expired. Reload the page, or use the admin password.';
+    case 'clock':
+      return 'The router’s clock is behind, so it cannot check your Cloudflare sign-in yet. Use the admin password, or try again in a minute.';
+    case 'keys':
+      return 'The router could not get your team’s keys from Cloudflare. Sign in with the admin password.';
+    case 'busy':
+      return 'The router could not open a session. Sign in with the admin password.';
+    case 'invalid':
+      return 'This Cloudflare sign-in does not match the team or the AUD tag saved on the router. Sign in with the admin password, then check them on the Cloudflare Tunnel page.';
+  }
+}
+
+/** Asks the router about the pass from Cloudflare Access. Most visitors have none, so it says nothing at first. */
+function AccessCheck(): ReactElement {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSlow(true);
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <div className="grid min-h-dvh place-items-center bg-background px-4 py-10">
+      {slow && (
+        <main className="flex w-full max-w-sm flex-col gap-6">
+          <div className="flex items-center gap-3">
+            <Logo className="size-10 shrink-0" />
+            <Wordmark className="text-xl" />
+          </div>
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircleIcon className="size-4 animate-spin" />
+            Signing you in with Cloudflare Access…
+          </p>
+        </main>
+      )}
+    </div>
+  );
+}
+
 export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undefined }): ReactElement {
+  // signing out holds in this tab, also where the pass could not be taken away
+  const [asking, setAsking] = useState(() => reason !== 'logged-out' && !accessJustUsed());
+  const [refusal, setRefusal] = useState<AccessRefusal>();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+
+  useEffect(() => {
+    if (!asking) return;
+    const leave = new AbortController();
+    void loginWithAccess(leave.signal).then((refused) => {
+      if (leave.signal.aborted) return;
+      setRefusal(refused);
+      setAsking(false);
+    });
+    return () => {
+      leave.abort();
+    };
+  }, [asking]);
 
   const submit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -35,6 +102,9 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
     }
   };
 
+  if (asking) return <AccessCheck />;
+
+  const refused = refusal === undefined ? undefined : refusalText(refusal);
   const described = ['password-hint', error === undefined ? undefined : 'login-error'].filter((x) => x !== undefined).join(' ');
 
   return (
@@ -60,6 +130,11 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
             )}
             {reason === 'logged-out' && <p className="text-sm text-muted-foreground">You’ve signed out.</p>}
           </div>
+          {refused !== undefined && (
+            <Note tone="warning" icon={<TriangleAlertIcon />} title="You can’t sign in with Cloudflare Access">
+              {refused}
+            </Note>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor="password">Admin password</Label>
             <Input
