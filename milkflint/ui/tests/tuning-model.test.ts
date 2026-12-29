@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import { applyFlowChoice, hardwareAllowed, steeringValue, tuningChanges } from '@/features/tuning/model';
 
 test('packet steering only keeps OpenWrt’s 0, 1 and 2', () => {
-  assert.equal(steeringValue(undefined), '0');
+  assert.equal(steeringValue(undefined), '1');
   assert.equal(steeringValue('2'), '2');
-  assert.equal(steeringValue('9'), '0');
+  assert.equal(steeringValue('0'), '0');
+  assert.equal(steeringValue('9'), '1');
 });
 
 test('hardware flow offload is refused while Smart Queue is on', () => {

@@ -12,8 +12,8 @@ apk-pins/uci-defaults                                          94a81fdc088e  not
 banip/init                                                     2f0147294292  its owner's until the page is saved (milkflint.theirs)
 banip/uci-defaults                                             64dba08b8bbd  not packed; it changes banIP's own config
 cloudflared/init                                               cf725e22968f  does nothing without a token of the page
-controls/init                                                  37febbd96619  only asks where a switch on the side is, and acts when the page gave it a job
-controls/uci-defaults                                          998eb33ccf59  turns on our init script, which does nothing until a job is chosen
+controls/init                                                  37c25ca81207  rebinds gpio-keys once for a missing switch position, also restarting the timer of a held reset button
+controls/uci-defaults                                          998eb33ccf59  turns on our init script, which asks for the switch position even without a job
 dashboard/init                                                 4bb99a8e7c1a  reads only
 dashboard/uci-defaults                                         d13303ad2d72  not packed
 data-statistics/init                                           5713aefd1710  first-start sets it off when nlbwmon was off
@@ -58,6 +58,7 @@ upnp/uci-defaults                                              71ebb47cb87b  not
 usb-share/uci-defaults                                         341843393125  not packed; it stops Samba
 usb-share/preinit                                              fd29c67261aa  not packed; a folder can be the owner's
 usb-share/hotplug.d/block/20-milkflint-usb-share               2beeb6ff20c4  does nothing without a share of the page
+vlans/uci-defaults                                             916af94a3759  not packed; it changes the firewall. Saving the VLAN again mends its rule
 vpn/init                                                       87242330b975  only its own wg_out rules
 vpn/uci-defaults                                               191517c1145d  not packed
 vpn/hotplug.d/iface/10-milkflint-vpn-line                      40f5f74764b2  does nothing without a server of wg_out; its route is its own (proto 99)

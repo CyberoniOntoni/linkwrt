@@ -1,0 +1,12 @@
+#!/bin/sh
+# LinkWRT issue 14: up to 4.0.0 "Block WAN subnet" of a VLAN was saved without a protocol. The
+# firewall takes that for TCP and UDP only, so ping still went through. Only our own rules, and
+# only those without a protocol.
+changed=
+for rule in $(uci -q show firewall | sed -n 's/^firewall\.\(milkflint_vlan_nowan_[A-Za-z0-9_]*\)=rule$/\1/p'); do
+	[ -z "$(uci -q get firewall.$rule.proto)" ] || continue
+	uci set firewall.$rule.proto=all
+	changed=1
+done
+[ -z "$changed" ] || uci commit firewall
+exit 0

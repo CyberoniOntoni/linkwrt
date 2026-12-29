@@ -21,8 +21,9 @@ export interface TuningForm {
   conntrackSetting?: string;
 }
 
+/** As OpenWrt reads it: only '0' is off, and no choice is the same as '1'. */
 export function steeringValue(value: string | undefined): Steering {
-  return value === '1' || value === '2' ? value : '0';
+  return value === '0' || value === '2' ? value : '1';
 }
 
 /** Hardware offload cannot stay on while a Smart Queue is enabled. */

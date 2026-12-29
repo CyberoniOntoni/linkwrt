@@ -3,7 +3,14 @@
 START=99
 
 boot() {
-	touch /tmp/milkflint-switch-ready
+	touch /tmp/milkflint-switch-ready || return
+	# If the first event came too early, ask the driver to report the switch again.
+	local driver=/sys/bus/platform/drivers/gpio-keys
+	if [ -d "$driver/gpio-keys" ] && [ -w "$driver/unbind" ] && [ -w "$driver/bind" ] &&
+		ucode -e 'import * as controls from "/usr/libexec/milkflint/controls.uc"; exit(controls.has_switch() ? 0 : 1)' &&
+		[ ! -e /tmp/milkflint-switch ] && printf gpio-keys > "$driver/unbind"; then
+		printf gpio-keys > "$driver/bind" || printf gpio-keys > "$driver/bind"
+	fi
 	[ -z "$(uci -q get milkflint.controls.switch)" ] || /usr/libexec/milkflint/side-switch now &
 }
 

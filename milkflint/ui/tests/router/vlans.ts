@@ -73,6 +73,22 @@ test('a port in a VLAN: its device gets an address there, the internet, and noth
   assert.equal(opens('laptop', '192.168.1.1:8080'), 'router');
 });
 
+test('Block WAN subnet stops ping too, also for a VLAN that an older version saved', async () => {
+  // a private address behind the internet port, such as the modem's page
+  router.sh('ip -n internet addr add 10.9.9.9/32 dev lo');
+  const pings = (from: Device, address: string): boolean =>
+    router.sh(`ip netns exec ${from} ping -c 1 -W 2 ${address} >/dev/null 2>&1 && echo yes || true`).trim() === 'yes';
+  assert.ok(pings('laptop', '10.9.9.9'), 'the home reaches it');
+  assert.ok(pings('phone', '198.51.100.80'), 'the VLAN pings the internet');
+  assert.equal(pings('phone', '10.9.9.9'), false, 'the VLAN does not reach it');
+  // as 4.0.0 saved it, and then the first start of the new version
+  router.sh('uci delete firewall.milkflint_vlan_nowan_vlan10.proto; uci commit firewall; fw4 -q reload');
+  await until('ping goes through the old rule', () => pings('phone', '10.9.9.9'));
+  router.sh('sh /repo/package/milkflint/milkflint-ui/files/features/vlans/uci-defaults; fw4 -q reload');
+  await until('the updated rule stops ping', () => !pings('phone', '10.9.9.9'));
+  assert.ok(router.online('phone'), 'the internet still works');
+});
+
 test('a trunk: the port stays in the home network and carries the VLAN with a tag', async () => {
   await saveNew('20', { taggedPorts: ['lan2'] });
   router.sh('ip -n laptop link add link eth0 name eth0.20 type vlan id 20 && ip -n laptop link set eth0.20 up');

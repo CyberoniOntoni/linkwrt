@@ -32,6 +32,7 @@ on:
       - README.md
       - SECURITY.md
       - docs/**
+      - media/**
       - milkflint/milkui/**
       - milkflint/router-tests/**
       - milkflint/ui/tests/**

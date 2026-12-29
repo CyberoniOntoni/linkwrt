@@ -722,7 +722,11 @@ test('firewall rules handle list dest_port, preserve guest/user rules, and inclu
   assert.ok(
     onChanges.some(
       (c) =>
-        c.op === 'add' && c.config === 'firewall' && c.name === 'milkflint_vlan_nowan_guest' && c.values['family'] === 'ipv4',
+        c.op === 'add' &&
+        c.config === 'firewall' &&
+        c.name === 'milkflint_vlan_nowan_guest' &&
+        c.values['family'] === 'ipv4' &&
+        c.values['proto'] === 'all',
     ),
   );
   // Clearing vid on guest unsets milkflint.guest.vid.

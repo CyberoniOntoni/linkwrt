@@ -999,6 +999,8 @@ function ensureFirewallForVlan(d: VlanDraft, id: string, zoneName: string, state
       src: zoneName,
       dest: state.wanZone,
       family: 'ipv4',
+      // Without it the firewall means TCP and UDP only, and ping goes through.
+      proto: 'all',
       dest_ip: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'],
       target: 'REJECT',
       enabled: '1',

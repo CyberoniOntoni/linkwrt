@@ -94,13 +94,19 @@ function memory() {
 	};
 }
 
+// As OpenWrt's packet-steering.uc reads it: only '0' is off, and no choice is the same as '1'.
+function steering() {
+	const saved = sh('uci -q get network.@globals[0].packet_steering');
+	return saved == '0' || saved == '2' ? saved : '1';
+}
+
 function status() {
 	const ct_saved = sh('uci -q get milkflint.tuning.conntrack_max');
 	return {
 		flow: flag('firewall.@defaults[0].flow_offloading'),
 		flowHw: flag('firewall.@defaults[0].flow_offloading_hw'),
 		flowActive: flow_active(),
-		steering: sh('uci -q get network.@globals[0].packet_steering') || '0',
+		steering: steering(),
 		governor: governor(),
 		governors: governors(),
 		tcpCc: tcp_cc(),
@@ -221,7 +227,7 @@ return {
 			}
 		},
 		apply: {
-			args: { flow: false, flowHw: false, steering: '0', governor: '', tcpCc: '', conntrackSetting: '', setConntrack: false },
+			args: { flow: false, flowHw: false, steering: '', governor: '', tcpCc: '', conntrackSetting: '', setConntrack: false },
 			call: function(req) {
 				const warnings = [];
 				const sqm = sqm_on();
@@ -232,7 +238,6 @@ return {
 					hw = '0';
 					blocked = true;
 				}
-				const steer = (req.args.steering == '1' || req.args.steering == '2') ? req.args.steering : '0';
 				ensure_fw_defaults();
 				system(`uci -q set firewall.@defaults[0].flow_offloading='${flow ? '1' : '0'}'`);
 				system(`uci -q set firewall.@defaults[0].flow_offloading_hw='${hw}'`);
@@ -244,10 +249,14 @@ return {
 				}
 				if (system('/etc/init.d/firewall reload >/dev/null 2>&1') != 0)
 					push(warnings, 'Firewall reload returned a non-zero exit code.');
-				system('uci -q get network.@globals[0] >/dev/null 2>&1 || uci -q set network.globals=globals');
-				system(`uci -q set network.@globals[0].packet_steering='${steer}'`);
-				system('uci -q commit network');
-				system('/etc/init.d/network reload >/dev/null 2>&1 &');
+				const steer = req.args.steering;
+				if (steer == '0' || steer == '1' || steer == '2') {
+					system('uci -q get network.@globals[0] >/dev/null 2>&1 || uci -q set network.globals=globals');
+					system(`uci -q set network.@globals[0].packet_steering='${steer}'`);
+					system('uci -q commit network');
+					if (system('/etc/init.d/packet_steering reload >/dev/null 2>&1') != 0)
+						push(warnings, 'Could not apply packet steering.');
+				}
 				if (req.args.governor && !set_governor(req.args.governor))
 					push(warnings, `Could not apply CPU governor "${req.args.governor}".`);
 				if (req.args.tcpCc && !set_tcp_cc(req.args.tcpCc))

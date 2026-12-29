@@ -227,7 +227,7 @@ if (only === 'travel')
       await until(() => sh('ifstatus wwan').includes('10.5.0.')),
       sh('ifstatus wwan; iwinfo; logread | tail -20'),
     );
-    await page.getByText('Grand Hotel wants you to log in first').waitFor({ timeout: 90000 });
+    await page.getByText('Grand Hotel wants you to sign in first').waitFor({ timeout: 90000 });
     check('the page says that the hotel wants a login', true);
     await page.screenshot({ path: `${folder}/travel-login.png`, fullPage: true });
     await page.getByRole('button', { name: 'Sign in…' }).click();
@@ -248,7 +248,7 @@ if (only === 'travel')
     sh(
       'ip netns exec hotel kill $(cat /tmp/hotel.pid); sleep 1; ip netns exec hotel dnsmasq -C /dev/null -R -h -u root -i hot0 -F 10.5.0.50,10.5.0.99,1h -A /#/198.51.100.90 -x /tmp/hotel.pid -l /tmp/hotel.leases',
     );
-    await page.getByText('Grand Hotel wants you to log in first').waitFor({ state: 'hidden', timeout: 60000 });
+    await page.getByText('Grand Hotel wants you to sign in first').waitFor({ state: 'hidden', timeout: 60000 });
     check('after the login the note goes', true);
     check('and the rules too', await until(() => !sh('nft list tables').includes('milkflint_login')));
   });

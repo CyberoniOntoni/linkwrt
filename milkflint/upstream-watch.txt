@@ -27,6 +27,11 @@ take usteer openwrt/packages master net/usteer/Makefile PKG_SOURCE_VERSION
 take mesh11sd openwrt/packages master net/mesh11sd/Makefile PKG_VERSION
 security security-openwrt openwrt/openwrt
 security security-packages openwrt/packages
+# the programs themselves: an advisory is there before OpenWrt has a new package
+security security-adguardhome AdguardTeam/AdGuardHome
+security security-dnsproxy AdguardTeam/dnsproxy
+security security-tailscale tailscale/tailscale
+security security-burrow Aladex/burrow
 fixes fixes-dnsmasq openwrt/openwrt package/network/services/dnsmasq
 fixes fixes-dropbear openwrt/openwrt package/network/services/dropbear
 fixes fixes-odhcpd openwrt/openwrt package/network/services/odhcpd
@@ -54,3 +59,7 @@ board board-regdb openwrt/openwrt package/firmware/wireless-regdb
 board board-10g-firmware openwrt/openwrt package/firmware/rtl826x-firmware
 board board-mediatek-firmware openwrt/openwrt package/firmware/linux-firmware/mediatek.mk
 board board-uboot openwrt/openwrt package/boot/uboot-mediatek
+# programs that we build from a pinned commit or a copy of our own: news, never a reason to stop
+board source-burrow Aladex/burrow burrow
+board source-banip openwrt/packages net/banip
+board source-dnsproxy AdguardTeam/dnsproxy upstream

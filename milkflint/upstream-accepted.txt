@@ -67,3 +67,18 @@ board-regdb 6bfbb7ef9d seen
 board-10g-firmware 10dc55290e seen
 board-mediatek-firmware 86367d6d4e seen
 board-uboot 926431a09e seen
+
+# The programs themselves, reviewed 29 December 2026.
+# AdGuard Home: all four are fixed in 1.0.3, which this tree builds.
+security-adguardhome GHSA-5fg6-wrq4-w5gh,GHSA-73vv-3434-p64c,GHSA-m4q5-2f42-6fcx,GHSA-xgx4-4h9w-53pv seen
+# dnsproxy: cjhf-r4mv-jm8j and 22v5-wrvc-p664 are fixed in 0.87.2, the others in 0.83.x.
+# AdGuard Home 1.0.3 has dnsproxy 0.87.1 inside; its next version is the one to take.
+security-dnsproxy GHSA-22v5-wrvc-p664,GHSA-4qjf-2hgm-92q6,GHSA-cccx-2r6r-m9r4,GHSA-cjhf-r4mv-jm8j,GHSA-p5f5-3p5g-rfjw,GHSA-qr92-rwvw-mhgh,GHSA-w6v6-f44j-3rj2 seen
+# Tailscale: old ones for Windows and FreeBSD, and one fixed in 1.32.3.
+security-tailscale GHSA-qccm-wmcq-pwr6,GHSA-vfgq-g5x8-g595,GHSA-vqp6-rc3h-83cp seen
+security-burrow - seen
+# Seen, not taken: Burrow 0.5.1 (this tree has the pinned commit in feeds.conf.default) and
+# banIP 2.0.1-r6 (this tree has 2.0.1-r3). Both are for the release after 4.0.1.
+source-burrow 70f2e66f61 seen
+source-banip fc54c67dce seen
+source-dnsproxy 98aad48380 seen

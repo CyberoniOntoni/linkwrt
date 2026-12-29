@@ -73,6 +73,7 @@ export function TuningPage(): ReactElement {
     setToast({ phase: 'applying' });
     try {
       const flowPair = applyFlowChoice({ flow: form.flow, flowHw: form.flowHw }, {}, form.sqmOn);
+      const steeringChanged = live !== undefined && steeringValue(form.steering) !== steeringValue(live.steering);
       const govChanged = live !== undefined && form.governor !== live.governor;
       const ccChanged = live !== undefined && (form.tcpCc ?? '') !== (live.tcpCc ?? '');
       const ctChanged = live !== undefined && (form.conntrackSetting ?? '') !== (live.conntrackSetting ?? '');
@@ -83,7 +84,7 @@ export function TuningPage(): ReactElement {
           {
             flow: flowPair.flow,
             flowHw: hardwareAllowed(flowPair.flowHw, form.sqmOn) ? flowPair.flowHw : false,
-            steering: steeringValue(form.steering),
+            ...(steeringChanged ? { steering: steeringValue(form.steering) } : {}),
             ...(govChanged ? { governor: form.governor } : {}),
             ...(ccChanged ? { tcpCc: form.tcpCc ?? '' } : {}),
             ...(ctChanged ? { setConntrack: true, conntrackSetting: form.conntrackSetting ?? '' } : {}),
