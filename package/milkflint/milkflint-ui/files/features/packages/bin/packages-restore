@@ -30,8 +30,7 @@ stay_off() {
 	sed -n 's/^off //p' "$PENDING" | while read -r service; do
 		case "$service" in */*|.*) continue ;; esac
 		[ -x "/etc/init.d/$service" ] && "/etc/init.d/$service" enabled || continue
-		"/etc/init.d/$service" stop
-		"/etc/init.d/$service" disable
+		"${0%/*}/service-off" "$service"
 	done >/dev/null 2>&1
 }
 

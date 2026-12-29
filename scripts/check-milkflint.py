@@ -596,6 +596,8 @@ def self_test() -> int:
         "release with all tests": not release_without(gate % all_tests),
         "a release that main can push out": tag_can_lose_its_place("on:\n  push:\n    branches:\n      - main\n    tags:\n      - v*\nconcurrency:\n  group: x\n"),
         "a release with its own line": not tag_can_lose_its_place("on:\n  push:\n    branches:\n      - main\n    tags:\n      - v*\nconcurrency:\n  group: x-${{ github.ref_type }}\n"),
+        "reload that stops for good": deaf_after_stop("service_triggers() {\n}\nreload_service() {\n\tif x; then\n\t\tstart\n\telse\n\t\tstop\n\tfi\n}\n"),
+        "reload that starts again": not deaf_after_stop("service_triggers() {\n}\nreload_service() {\n\tstop\n\tstart\n}\n"),
         "action by its tag": len(movable_actions("      - uses: a/b@v4\n        uses: a/b/c@main # v4\n")) == 2,
         "action by its commit": not movable_actions(f"        uses: a/b@{'a' * 40} # v4.1.0\n    uses: ./.github/workflows/x.yml\n"),
     }
@@ -957,6 +959,20 @@ def strip_hash_comments(text: str) -> str:
 def not_in_25_12(line: str) -> bool:
     """A command that OpenWrt 25.12 has no program for. Our own firmwares have it, so only LinkUI fails, without a word."""
     return bool(re.search(r"(?:^\s*|[`'\"]|(?:[(|;&]|\bdo|\bthen)\s*)(?:timeout\s+(?:-\w+\s+)*[0-9$\"]|(?:base64|realpath|comm|install)\s+[-/$\"])", line))
+
+
+def deaf_after_stop(init: str) -> bool:
+    """procd forgets the triggers of a stopped service, so a reload that stops it is its last one."""
+    body = re.search(r"^reload_service\(\) \{\n(.*?)^\}", init, re.M | re.S)
+    if body is None or "service_triggers" not in init:
+        return False
+    return re.search(r"^\s*stop\s*$(?!\n\s*start\s*$)", body[1], re.M) is not None
+
+
+def check_reload_keeps_triggers() -> None:
+    for path in sorted((PKG / "milkflint-ui/files/features").glob("*/init")):
+        if deaf_after_stop(path.read_text()):
+            fail(f"{path.relative_to(ROOT)}: reload_service stops the service, and then nothing wakes it again. Call start without an instance")
 
 
 def check_programs() -> None:
@@ -1437,6 +1453,7 @@ def main() -> int:
     check_restored_after_upgrade()
     check_busybox_flock()
     check_programs()
+    check_reload_keeps_triggers()
     check_burrow_http_body()
     check_apk_feeds_and_footstrap()
     check_ap_bssid_phy()

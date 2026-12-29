@@ -9,7 +9,7 @@ adguardhome/nftables.d/chain-pre/input/30-milkflint-adguardhome.nft ed89133b3b5b
 airtime/init                                                   4adcffab993a  idles until a band is turned on
 airtime/uci-defaults                                           cb0475f66b93  not packed; the package enables services
 apk-pins/uci-defaults                                          94a81fdc088e  not packed; no pins on someone's packages
-banip/init                                                     2f0147294292  its owner's until the page is saved (milkflint.theirs)
+banip/init                                                     5bcb521209c0  its owner's until the page is saved (milkflint.theirs)
 banip/uci-defaults                                             64dba08b8bbd  not packed; it changes banIP's own config
 cloudflared/init                                               cf725e22968f  does nothing without a token of the page
 controls/init                                                  37c25ca81207  rebinds gpio-keys once for a missing switch position, also restarting the timer of a held reset button
@@ -18,7 +18,7 @@ dashboard/init                                                 4bb99a8e7c1a  rea
 dashboard/uci-defaults                                         d13303ad2d72  not packed
 data-statistics/init                                           5713aefd1710  first-start sets it off when nlbwmon was off
 data-statistics/uci-defaults                                   2697d3452411  not packed; it changes nlbwmon's config
-device-control/init                                            8c1f3e6681ad  does nothing without a rule of the page
+device-control/init                                            e4c160414d1b  does nothing without a rule of the page
 device-control/uci-defaults                                    5e699f0a9286  not packed
 device-control/hotplug.d/ntp/30-milkflint-device-control       2cf183270331  tells our own service the clock is right
 device-limits/init                                             4f3da85e29e3  does nothing without a limit of the page

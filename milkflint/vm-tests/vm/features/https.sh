@@ -8,7 +8,7 @@ on() {
 	/etc/init.d/uhttpd restart
 }
 check() {
-	want "the page opens over HTTPS" 'curl -sk -m 8 https://192.168.1.1/ | grep -qi milkflint'
+	want "the page opens over HTTPS" 'curl -sk -m 8 https://192.168.1.1/ | grep -q /linkwrt/'
 	# a new certificate would give each browser a new warning
 	now=$(sha256sum /etc/uhttpd.crt | cut -d ' ' -f 1)
 	[ -n "$(uci -q get milkflint.vmtest.cert)" ] || { uci set milkflint.vmtest.cert="$now"; uci commit milkflint; }

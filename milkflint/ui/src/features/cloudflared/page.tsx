@@ -22,7 +22,18 @@ import { usePoll } from '@/hooks/use-poll';
 import { call } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
 import { LOCALE } from '@/lib/locale';
-import { errorAdvice, errorText, phaseText, refusals, refusalText, tokenIn, tunnelStates, type TunnelState } from './model';
+import { AccessCard } from './access-card';
+import {
+  accessSchema,
+  errorAdvice,
+  errorText,
+  phaseText,
+  refusals,
+  refusalText,
+  tokenIn,
+  tunnelStates,
+  type TunnelState,
+} from './model';
 
 const statusSchema = z.object({
   installed: z.boolean(),
@@ -35,6 +46,7 @@ const statusSchema = z.object({
   connections: z.number(),
   error_time: z.number(),
   error_text: z.string(),
+  access: accessSchema,
 });
 const replySchema = statusSchema.extend({ refused: z.enum(refusals) });
 
@@ -252,6 +264,22 @@ export function CloudflaredPage(): ReactElement {
                 </CardContent>
               )}
             </Card>
+            <AccessCard
+              access={data.access}
+              busy={busy}
+              turn={(on) =>
+                run(
+                  () => call('milkflint.cloudflared', 'set_access', { enabled: on }, replySchema),
+                  on ? 'Sign-in with Cloudflare Access is on.' : 'It is off, and everyone who signed in this way is signed out.',
+                )
+              }
+              save={(settings) =>
+                run(
+                  () => call('milkflint.cloudflared', 'set_access_settings', { ...settings }, replySchema),
+                  'The settings are saved on the router.',
+                )
+              }
+            />
           </>
         )}
       </div>

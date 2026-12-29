@@ -49,10 +49,7 @@ service_triggers() {
 }
 
 reload_service() {
-	if wanted; then
-		start
-	else
-		/usr/bin/ucode /usr/libexec/milkflint/banip-sync all
-		stop
-	fi
+	# also when it is off, or an access point: a stop would take its triggers away too,
+	# and banIP would stay off when the router is a router again
+	start
 }
