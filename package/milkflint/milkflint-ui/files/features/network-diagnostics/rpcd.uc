@@ -369,31 +369,50 @@ function read_routes(flag) {
 	return lines;
 }
 
-function read_wan_summary() {
-	const bus = connect();
-	const dump = bus?.call('network.interface', 'dump', {});
-	bus?.disconnect();
-	const ifaces = dump?.interface ?? [];
-	const mode = cursor().get('milkflint', 'mode', 'mode') ?? 'router';
-	const primary_name = (mode == 'ap') ? 'lan' : 'wan';
-	const wan = filter(ifaces, (i) => i.interface == primary_name)[0];
-	const wan6 = filter(ifaces, (i) => i.interface == (mode == 'ap' ? 'lan6' : 'wan6'))[0];
+function default_route(iface, target) {
+	let best = null;
+	for (let r in iface?.route ?? []) {
+		if (r.target != target || r.mask != 0 || (r.table != null && r.table != 254 && r.table != 'main'))
+			continue;
+		if (!best || (r.metric ?? iface.metric ?? 0) < (best.metric ?? iface.metric ?? 0))
+			best = r;
+	}
+	return best;
+}
 
-	let gw4 = null;
-	for (let r in wan?.route ?? []) {
-		if (r.target == '0.0.0.0' && r.nexthop) {
-			gw4 = r.nexthop;
-			break;
+function select_wan(ifaces, mode) {
+	const TUNNELS = [ 'wireguard', 'amneziawg', 'openvpn', 'pptp', 'l2tp',
+		'gre', 'gretap', 'grev6', 'grev6tap', 'vxlan', 'vxlan6' ];
+	const primary_name = mode == 'ap' ? 'lan' : 'wan';
+	let wan = null, route = null;
+	for (let i in ifaces) {
+		if (mode == 'ap') {
+			if (i.interface == 'lan') {
+				wan = i;
+				route = default_route(i, '0.0.0.0');
+			}
+			continue;
+		}
+		if (!i.up || !match(i.interface, /^(wan|wan2|wan_.*|modem(_[46])?|wwan(_.*)?)$/s))
+			continue;
+		if (i.proto in TUNNELS)
+			continue;
+		const candidate = default_route(i, '0.0.0.0');
+		if (!candidate)
+			continue;
+		const metric = candidate.metric ?? i.metric ?? 0;
+		const best = route?.metric ?? wan?.metric ?? 0;
+		if (!route || metric < best || (metric == best && (i.metric ?? 0) < (wan.metric ?? 0))) {
+			wan = i;
+			route = candidate;
 		}
 	}
-	let gw6 = null;
-	for (let r in wan6?.route ?? []) {
-		if (r.target == '::' && r.nexthop) {
-			gw6 = r.nexthop;
-			break;
-		}
-	}
 
+	// wan6 belongs to wan, never to the second port, the modem or Wi-Fi.
+	const wan6 = wan?.interface == primary_name
+		? filter(ifaces, (i) => i.interface == (mode == 'ap' ? 'lan6' : 'wan6'))[0] : null;
+	const gw4 = route?.nexthop;
+	const gw6 = default_route(wan6, '::')?.nexthop;
 	const wan_ipv4 = wan?.['ipv4-address']?.[0]?.address ?? null;
 	const wan_ipv6 = wan6?.['ipv6-address']?.[0]?.address ?? wan6?.['ipv6-prefix']?.[0]?.address ?? null;
 
@@ -401,17 +420,26 @@ function read_wan_summary() {
 		ifaces,
 		mode,
 		wan: {
-			iface: primary_name,
+			iface: wan?.interface ?? primary_name,
 			up: wan?.up == true,
 			proto: wan?.proto ?? null,
 			device: wan?.l3_device ?? wan?.device ?? null,
 			ipv4: wan_ipv4,
 			ipv6: wan_ipv6,
-			gateway4: gw4,
-			gateway6: gw6,
+			gateway4: gw4 && gw4 != '0.0.0.0' ? gw4 : null,
+			gateway6: gw6 && !match(gw6, /^[0:]+$/s) ? gw6 : null,
 			uptime: wan?.uptime ?? null
 		}
 	};
+}
+
+function read_wan_summary() {
+	const bus = connect();
+	const dump = bus?.call('network.interface', 'dump', {});
+	bus?.disconnect();
+	const ifaces = dump?.interface ?? [];
+	const mode = cursor().get('milkflint', 'mode', 'mode') ?? 'router';
+	return select_wan(ifaces, mode);
 }
 
 function overview() {

@@ -212,11 +212,12 @@ export function lineInUse(
   rules: readonly Section[],
   policies: Mwan3StatusReply['policies']['ipv4'] | undefined,
   main: boolean,
+  isLine: (name: string | undefined) => boolean = isUplink,
 ): boolean {
   const policy = str(catchAll(rules), 'use_policy');
   if (policies === undefined || policy === undefined || policy === 'default') return main;
   const lines = policies[policy];
-  return lines?.length === 1 && isUplink(lines[0]?.interface);
+  return lines?.length === 1 && isLine(lines[0]?.interface);
 }
 
 /** The IPv4 rule that decides for traffic no earlier rule names. mwan3 takes the first match. */

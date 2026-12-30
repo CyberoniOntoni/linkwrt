@@ -46,10 +46,10 @@ X
   uci set dhcp.@dnsmasq[0].noresolv=1
   uci commit dhcp
   /etc/init.d/dnsmasq restart`);
-/** Which address the hotel's DNS gives for every name. */
+/** Which address the hotel's DNS gives for every name; the one the router asks for is an alias, as in the real internet. */
 const hotelSays = (ip: string): string =>
   sh(`[ ! -e /tmp/hotel.pid ] || kill $(cat /tmp/hotel.pid); sleep 1
-    ip netns exec internet dnsmasq -C /dev/null -R -h -u root -z -a ${HOTEL_DNS} -A /#/${ip} -x /tmp/hotel.pid`);
+    ip netns exec internet dnsmasq -C /dev/null -R -h -u root -z -a ${HOTEL_DNS} -A /#/${ip} --host-record=alias.example,${ip} --cname=detectportal.firefox.com,alias.example -x /tmp/hotel.pid`);
 const run = (what: string): string => sh(`ucode -L '/tmp/shim/*.uc' -L '/tmp/shim/*.so' ${what}`).trim();
 const lib = (what: string): string =>
   run(`-e "import * as portal from '/usr/libexec/milkflint/wifi-login.uc'; print(sprintf('%J', ${what}));"`);

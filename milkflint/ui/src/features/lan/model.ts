@@ -22,6 +22,7 @@ export interface LanForm {
   leasetime: string;
   /** network.lan.ipaddr holds address/prefix (no netmask option) */
   cidrStyle: boolean;
+  addresses?: string[] | undefined;
 }
 
 export function netmaskOf(prefix: number): string {
@@ -73,11 +74,10 @@ export function validate(f: LanForm): Partial<Record<keyof LanForm, string>> {
 export function toChanges(f: LanForm, before: LanForm): Change[] {
   const changes: Change[] = [];
   if (f.ipaddr !== before.ipaddr || f.prefix !== before.prefix) {
-    changes.push(
-      f.cidrStyle
-        ? { op: 'set', config: 'network', section: 'lan', values: { ipaddr: `${f.ipaddr}/${f.prefix}` } }
-        : { op: 'set', config: 'network', section: 'lan', values: { ipaddr: f.ipaddr, netmask: netmaskOf(Number(f.prefix)) } },
-    );
+    const first = f.cidrStyle ? `${f.ipaddr}/${f.prefix}` : f.ipaddr;
+    const ipaddr = before.addresses === undefined ? first : [first, ...before.addresses.slice(1)];
+    const values = f.cidrStyle ? { ipaddr } : { ipaddr, netmask: netmaskOf(Number(f.prefix)) };
+    changes.push({ op: 'set', config: 'network', section: 'lan', values });
   }
   changes.push({
     op: 'set',

@@ -3,7 +3,7 @@ Subject: [PATCH] net/sched: sch_cake: sift the overflow heap all the way down
 cake_heapify compared later children with the backlog of the child that
 went up. Compare them with the entry being sifted.
 
-Based on pesa1234/OddBlueDog 735.
+Based on pesa1234 735.
 ---
 --- a/net/sched/sch_cake.c
 +++ b/net/sched/sch_cake.c

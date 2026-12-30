@@ -9,6 +9,7 @@ mkdir -p "$driver/gpio-keys" "$mode"
 sed "s|/sys|$sys|g; s|/tmp/milkflint-switch|$sys/switch|g; s|has_switch()|has_switch(\"$sys\")|" "$1" > "$sys/init"
 . "$sys/init"
 uci() { return 1; }
+start() { started=1; }
 printf '\000\000\001\000' > "$mode/linux,code"
 touch "$driver/unbind" "$driver/bind"
 boot
@@ -32,5 +33,6 @@ printf() {
 }
 boot
 test "$calls" = 3
+test "$started" = 1
 test "$(cat "$driver/bind")" = gpio-keys
 echo 'ok - only a missing side on a router with a switch asks for a new event'

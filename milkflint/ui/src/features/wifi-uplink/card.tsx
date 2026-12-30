@@ -18,11 +18,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
-import { inAnySubnet, ipv4, localIpv4Subnets } from '@/lib/api/network';
+import { inAnySubnet, internetLine, ipv4, localIpv4Subnets } from '@/lib/api/network';
 import type { Change } from '@/lib/api/uci';
 import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { ensureMwan3Running } from '../modem/api';
+import { lineInUse } from '../modem/model';
 import { getScan, loadRadios, startScan } from '../wifi-scan/api';
 import { scanIfaces } from '../wifi-scan/model';
 import { bandLabel } from '../wifi-scan/spectrum';
@@ -94,6 +95,13 @@ function stateOf(data: UplinkData): { badge: ReactElement; detail: string; clash
     };
   }
   if (iface?.up === true) {
+    const main = internetLine(data.interfaces)?.interface === saved.network;
+    if (lineInUse(data.configs.mwan3, data.policies?.policies.ipv4, main, (name) => name === saved.network))
+      return {
+        badge: <Badge variant="info">In use</Badge>,
+        detail: `Address ${ipv4(iface) ?? '—'}. This is the main connection now.`,
+        clash,
+      };
     return { badge: <Badge variant="success">Ready</Badge>, detail: `Address ${ipv4(iface) ?? '—'}. ${role}`, clash };
   }
   // not the BSSID: while it is not joined, that is the radio's own address

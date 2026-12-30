@@ -3,7 +3,7 @@ Subject: [PATCH] net/sched: sch_cake: split-gso queues a batch without per-segme
 With split-gso, queue a GSO batch's segments together and charge a run
 of equal segments once.
 
-Based on pesa1234 999-718, from MilkFlint/OddBlueDog sch_cake.
+Based on pesa1234 999-718, itself based on an earlier sch_cake change.
 ---
 --- a/net/sched/sch_cake.c
 +++ b/net/sched/sch_cake.c

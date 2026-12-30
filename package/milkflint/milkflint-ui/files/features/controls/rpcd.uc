@@ -8,7 +8,7 @@ function status() {
 	const s = controls.settings();
 	return {
 		fan: fan.status(),
-		lights: controls.lights() ? { on: controls.lights_on() } : null,
+		lights: controls.lights() ? { on: controls.lights_on(), connection: controls.case_lights() ? controls.connection_on() : null } : null,
 		switch: controls.has_switch() ? { ...s, side: controls.side(), on: s.action ? controls.is_on(s.action) : null } : null,
 		choices: controls.choices()
 	};
@@ -23,6 +23,16 @@ return {
 				if (type(req.args.on) != 'bool')
 					return { error: 'input' };
 				return controls.set_lights(req.args.on) ? { ok: true, ...status() } : { error: 'write' };
+			}
+		},
+		connection: {
+			args: { on: false },
+			call: function(req) {
+				if (type(req.args.on) != 'bool')
+					return { error: 'input' };
+				if (!controls.case_lights())
+					return { error: 'missing' };
+				return controls.set_connection(req.args.on) ? { ok: true, ...status() } : { error: 'write' };
 			}
 		},
 		switch: {

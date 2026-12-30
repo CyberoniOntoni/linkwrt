@@ -6,7 +6,7 @@ sqm_compat, the fast path stops at that device when it has tc ingress.
 MilkFlint defaults sqm_compat on: this image ships software offload with
 Smart Queue.
 
-Based on pesa1234 999-714, itself based on MilkFlint/OddBlueDog 716.
+Based on pesa1234 999-714, itself based on an earlier patch (716).
 ---
 --- a/include/net/netfilter/nf_flow_table.h
 +++ b/include/net/netfilter/nf_flow_table.h

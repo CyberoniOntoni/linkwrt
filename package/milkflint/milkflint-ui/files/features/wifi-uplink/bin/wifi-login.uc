@@ -96,10 +96,13 @@ function line() {
 
 function address(name, servers) {
 	for (let server in servers) {
-		const a = query([ name ], { type: [ 'A' ], nameserver: [ server ], timeout: 2000, retries: 1 })?.[name]?.A;
-		const good = filter(a ?? [], ipv4);
-		if (length(good))
-			return good[0];
+		const all = query([ name ], { type: [ 'A' ], nameserver: [ server ], timeout: 2000, retries: 1 });
+		// the addresses of an alias are under the name that it stands for
+		for (let found in all) {
+			const good = filter(all[found].A ?? [], ipv4);
+			if (length(good))
+				return good[0];
+		}
 	}
 	return null;
 }

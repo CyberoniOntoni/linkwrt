@@ -490,7 +490,7 @@ export function answer(s: Scenario, object: string, method: string, params: Reco
     case 'milkflint.controls status':
       return {
         fan: { own: [60, 85, 115], temps: [52, 65, 80], level: 1, rpm: 2100 },
-        lights: { on: true },
+        lights: { on: true, connection: s !== 'quiet' },
         switch: { action: s === 'quiet' ? null : 'vpn', swap: false, side: s === 'quiet' ? null : 'pressed', on: true },
         choices: { vpn: true, guest: false, wifi: true, lights: true },
       };

@@ -10,6 +10,7 @@ import {
   inAnySubnet,
   inSubnet,
   internetLine,
+  standIn,
   intToIp,
   ipToInt,
   isPrivateMac,
@@ -237,6 +238,15 @@ test('the internet line is wan, or while wan is down the preferred one that is u
   assert.equal(pick(at('wan', false, 10), at('modem', true, 30), at('wwan', true, 20)), 'wwan');
   assert.equal(pick(at('wan', false, 10), at('modem', true, 30), at('wwan', false, 20)), 'modem');
   // a VPN is not a line, and neither is one without a way out
-  assert.equal(pick(at('wan', false, 10), at('wg_out', true, 0), { ...at('wwan', true, 20), route: [] }), 'wan');
-  assert.equal(pick(at('lan', true, 0)), undefined);
+  assert.equal(
+    pick(at('wan', false, 10), { ...at('wg_out', true, 0), proto: 'wireguard' }, { ...at('wwan', true, 20), route: [] }),
+    'wan',
+  );
+  // LinkUI: a repeater that a person made, with a name of their own, and one that has the internet on its home network
+  const repeater = { ...at('trm_hotel', true, 5), l3_device: 'phy0-sta0' };
+  assert.equal(pick(at('wan', false, 10), at('lan', true, 0), repeater), 'trm_hotel');
+  assert.equal(standIn([at('wan', false, 10), repeater])?.name, 'Wi-Fi');
+  assert.equal(standIn([at('wan', false, 10), { ...at('phone', true, 5), l3_device: 'usb0' }])?.name, 'the USB modem or phone');
+  assert.equal(standIn([at('wan', false, 10), at('lan', true, 0)])?.name, 'the home network');
+  assert.equal(standIn([at('wan', true, 10), repeater]), undefined);
 });

@@ -1,0 +1,50 @@
+#!/usr/bin/ucode
+// The two lights on the case show the connection (the Fan & Lights page). It looks every 15 seconds,
+// and only while the lights are on.
+'use strict';
+
+import { readfile } from 'fs';
+import * as controls from '/usr/libexec/milkflint/controls.uc';
+import * as vpn from '/usr/libexec/milkflint/vpn-dead.uc';
+
+function answers(url, ...line) {
+	return system([ 'curl', '-4', '-s', '-o', '/dev/null', '--noproxy', '*', ...line, '--connect-timeout', '3', '-m', '5', url ]) == 0;
+}
+
+function internet() {
+	let known, last;
+	try { known = json(readfile('/tmp/milkflint/netquality.json')); last = known.samples[-1]; } catch (e) {}
+	// one ping can get lost, some networks answer none, and a target of the owner's can be at home
+	return (last?.internet != null && time() - last.t < 30 && known.targets?.internet == '1.1.1.1') || answers('https://1.1.1.1/') || answers('https://9.9.9.9/');
+}
+
+// inside the tunnel no login page can answer in its place, and http takes far less data
+function tunnel() {
+	const line = [ '--interface', 'if!wg_out' ];
+	return answers('http://1.1.1.1/', ...line) || answers('https://9.9.9.9/', ...line);
+}
+
+// what to show, in the words of controls.shown()
+function connection() {
+	const through = vpn.client_enabled() && !vpn.active();
+	if (through && tunnel())
+		return '0 1';
+	if (!internet())
+		return '500 0';
+	// without the kill switch the devices go around it as soon as the router gives the server up
+	return through ? '0 500' : '1 0';
+}
+
+let pair;
+signal('SIGTERM', () => {
+	// back to what the router shows after a start
+	if (pair && controls.show(pair, '0 0'))
+		system('. /etc/diag.sh; set_state done');
+	exit(0);
+});
+while (true) {
+	pair = controls.case_lights();
+	if (pair && controls.shown(pair))
+		controls.show(pair, connection());
+	sleep(15000);
+}

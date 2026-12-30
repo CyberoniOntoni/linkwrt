@@ -71,8 +71,11 @@ export function ejected_mark(name) {
 };
 
 // Samba uses UTF-8. Without these options the kernel reads the names on a disk from a PC as Latin-1.
+// These disks have no rights of their own. With the umask of rpcd only root could read them, and
+// MiniDLNA is not root.
 function mount_options(fstype) {
-	return { vfat: 'utf8', ntfs: 'iocharset=utf8' }[fstype] ?? '';
+	const rights = 'fmask=0022,dmask=0022';
+	return { vfat: 'utf8,' + rights, ntfs: 'iocharset=utf8,' + rights, exfat: rights }[fstype] ?? '';
 }
 
 // Mount a partition. With its entry in fstab, OpenWrt mounts it again each time it

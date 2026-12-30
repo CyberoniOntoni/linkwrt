@@ -17,6 +17,16 @@ check "a media library needs a folder that is there" path '@.error' share_save "
 check "and the disk that the page showed" changed '@.error' share_save "$(media Films | sed 's/262144/1000/')"
 check "Films becomes a media library" mf_media_1 '@.section' share_save "$(media Films)"
 expect "TVs find its music, and no other music" film "$(tv_finds film)"
+expect "MiniDLNA does not run as root" minidlna "$(ps w | awk '/[m]inidlnad/ { print $2; exit }')"
+# as the page makes a folder on ext4
+mkdir $disk2/Locked && mkdir $disk2/Locked/Deep && chmod 700 $disk2/Locked $disk2/Locked/Deep
+music >$disk2/Locked/Deep/deep.wav
+uci set milkflint.locked=usb_media; uci set milkflint.locked.path=$disk2/Locked/Deep; uci commit milkflint
+apply='import { apply_media } from "/usr/libexec/milkflint/usb-media.uc"; apply_media();'
+ucode -e "$apply"
+expect "TVs find the music in a folder that was for root only" "deep film" "$(tv_finds "deep film")"
+expect "others can open the way to it, and no more" "drwx--x--x drwxr-xr-x" "$(ls -ld $disk2/Locked $disk2/Locked/Deep | cut -c1-10 | tr '\n' ' ' | sed 's/ $//')"
+uci delete milkflint.locked; uci commit milkflint; ucode -e "$apply"
 check "a second media library, with a new folder" mf_media_2 '@.section' share_save "$(media "Mum's music" true)"
 music >"$disk/Mum's music/song.wav"
 expect "TVs find the music of both" "film song" "$(tv_finds "film song")"

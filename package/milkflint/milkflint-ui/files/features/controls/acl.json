@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.controls": [ "lights", "switch" ]
+				"milkflint.controls": [ "lights", "connection", "switch" ]
 			}
 		}
 	}

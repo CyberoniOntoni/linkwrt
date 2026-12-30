@@ -159,3 +159,8 @@ export function dnsServerRuleChanges(
     list(existing, 'dest_ip').join() === reach.join() && str(existing, 'src') === zone && str(existing, 'enabled') !== '0';
   return same ? [] : [{ op: 'set', config: 'firewall', section, values }];
 }
+
+/** The router's address on this network, first in an OpenWrt address list. */
+export function routerAddress(iface: Section | undefined): string | undefined {
+  return list(iface, 'ipaddr')[0]?.split('/')[0];
+}

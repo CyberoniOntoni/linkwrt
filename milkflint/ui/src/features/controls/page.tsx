@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { Dot } from '@/features/dashboard/widget';
 import { usePoll } from '@/hooks/use-poll';
 import { errorMessage } from '@/lib/utils';
 import {
@@ -17,6 +18,7 @@ import {
   type Action,
   type Controls,
   getControls,
+  setConnection,
   setLights,
   setSwitch,
   type SideSwitch,
@@ -25,9 +27,29 @@ import {
 import { FanCard } from './fan-card';
 import { feature } from './feature';
 
-function LightsCard({ on, onDone }: { on: boolean; onDone: (c: Controls) => void }): ReactElement {
+const BLINK = 'motion-safe:animate-[mf-fade-in_1s_steps(2,jump-none)_infinite]';
+
+function LightsCard({
+  lights,
+  onDone,
+}: {
+  lights: NonNullable<Controls['lights']>;
+  onDone: (c: Controls) => void;
+}): ReactElement {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
+  const save = (change: typeof setLights, next: boolean): void => {
+    setBusy(true);
+    setFailed(undefined);
+    change(next)
+      .then(onDone)
+      .catch((err: unknown) => {
+        setFailed(errorMessage(err));
+      })
+      .finally(() => {
+        setBusy(false);
+      });
+  };
   return (
     <Card>
       <CardHeading title="Lights" />
@@ -41,25 +63,43 @@ function LightsCard({ on, onDone }: { on: boolean; onDone: (c: Controls) => void
         >
           <Switch
             id="controls-lights"
-            checked={on}
+            checked={lights.on}
             disabled={busy}
             onCheckedChange={(next) => {
-              setBusy(true);
-              setFailed(undefined);
-              setLights(next)
-                .then(onDone)
-                .catch((err: unknown) => {
-                  setFailed(errorMessage(err));
-                })
-                .finally(() => {
-                  setBusy(false);
-                });
+              save(setLights, next);
             }}
           />
         </Field>
         <p className="text-sm text-muted-foreground">
           Dark only at night? <a href="#/schedules">Scheduled Tasks</a> can turn them off and on at set times.
         </p>
+        {lights.connection !== null && (
+          <>
+            <Field id="controls-connection" label="Show the connection status">
+              <Switch
+                id="controls-connection"
+                checked={lights.connection}
+                disabled={busy}
+                onCheckedChange={(next) => {
+                  save(setConnection, next);
+                }}
+              />
+            </Field>
+            <ul aria-label="Connection status" className="grid gap-1 text-sm text-muted-foreground">
+              {[
+                ['White – Internet without the VPN', 'bg-white'],
+                ['Blue – Internet through the VPN', 'bg-led-blue'],
+                ['Blinking white – No Internet', `bg-white ${BLINK}`],
+                ['Blinking blue – The VPN doesn’t answer', `bg-led-blue ${BLINK}`],
+              ].map(([text, look]) => (
+                <li key={text} className="flex items-start gap-2">
+                  <Dot tone="off" className={`mt-1.5 size-2.5 ${look}`} />
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
       </CardContent>
     </Card>
@@ -161,7 +201,7 @@ export function ControlsPage(): ReactElement {
       {now !== undefined && (
         <div className="flex flex-col gap-5">
           {now.switch !== null && <SwitchCard state={now.switch} choices={now.choices} onDone={done} />}
-          {now.lights !== null && <LightsCard on={now.lights.on} onDone={done} />}
+          {now.lights !== null && <LightsCard lights={now.lights} onDone={done} />}
           {now.fan !== null && <FanCard key={now.fan.temps.join(' ')} fan={now.fan} onSaved={done} />}
           {now.switch === null && now.lights === null && now.fan === null && (
             <p className="text-sm text-muted-foreground">This router has no fan, lights, or switch that LinkWRT can set.</p>

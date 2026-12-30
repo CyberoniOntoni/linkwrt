@@ -25,6 +25,7 @@ import {
   ipv4,
   type NetworkDevice,
   randomLocalMac,
+  standIn,
   wanInterfaces,
   wanIpv6,
 } from '@/lib/api/network';
@@ -127,7 +128,7 @@ function loadConnection() {
   }));
 }
 
-/** The connection now, live from the WAN port: online or not, its address, how long, its DNS servers, the speed the port agreed. */
+/** The connection now, live from the WAN port or the line that stands in for it: online or not, its address, how long, its DNS servers, the speed the port agreed. */
 function InternetAnswer({
   proto,
   busy,
@@ -141,6 +142,9 @@ function InternetAnswer({
 }): ReactElement {
   const { data, error, refresh } = usePoll(loadConnection, 5000);
   const wan = data?.interfaces.find((i) => i.interface === 'wan');
+  // Internet over Wi-Fi or the USB modem, while the WAN port has none
+  const other = standIn(data?.interfaces ?? []);
+  const now = other?.line ?? wan;
   const link = wanLink(wan, data?.devices ?? {});
   const base = (wan?.device ?? wan?.l3_device ?? factoryWan()).replace(/\.\d+$/, '');
   const device = useDevice();
@@ -153,12 +157,12 @@ function InternetAnswer({
   const reason =
     code !== undefined && code !== 'USER_REQUEST' ? (PPP_ERRORS[code] ?? `The connection failed (${code}).`) : undefined;
   const trying = proto === 'pppoe' && wan?.up !== true && wan?.pending === true && reason === undefined;
-  const gateway = wan?.route?.find((r) => r.target === '0.0.0.0')?.nexthop;
+  const gateway = now?.route?.find((r) => r.target === '0.0.0.0')?.nexthop;
   // many providers give the router no IPv6 address of its own, only a range for the devices
-  const v6 = wanIpv6(wanInterfaces(data?.interfaces ?? []));
-  const address = ipv4(wan);
-  const dns = wan?.['dns-server'] ?? [];
-  const up = wan?.up === true;
+  const v6 = wanIpv6(other === undefined ? wanInterfaces(data?.interfaces ?? []) : [now]);
+  const address = ipv4(now);
+  const dns = now?.['dns-server'] ?? [];
+  const up = now?.up === true;
   const reading = data === undefined;
 
   const state = reading ? (
@@ -174,12 +178,14 @@ function InternetAnswer({
     ? error === undefined
       ? 'From the WAN port.'
       : 'The router didn’t answer. It tries again in a few seconds.'
-    : up
-      ? `${proto === undefined ? 'Connected' : (protoLabels[proto] ?? proto)}, through the WAN port.`
-      : (reason ??
-        (trying
-          ? 'If this stays, check the WAN cable, and whether your provider needs a VLAN ID (More settings, below).'
-          : 'Check the WAN cable, and the connection settings below.'));
+    : other !== undefined
+      ? `Through ${other.name}. The WAN port is not connected.`
+      : up
+        ? `${proto === undefined ? 'Connected' : (protoLabels[proto] ?? proto)}, through the WAN port.`
+        : (reason ??
+          (trying
+            ? 'If this stays, check the WAN cable, and whether your provider needs a VLAN ID (More settings, below).'
+            : 'Check the WAN cable, and the connection settings below.'));
 
   return (
     <>
@@ -209,7 +215,7 @@ function InternetAnswer({
         </AnswerCell>
         <AnswerCell
           title="Connected for"
-          value={<Figure>{up && wan.uptime !== undefined ? formatDuration(wan.uptime) : '—'}</Figure>}
+          value={<Figure>{up && now.uptime !== undefined ? formatDuration(now.uptime) : '—'}</Figure>}
         >
           {up ? 'Since the connection last came up.' : 'Not connected now.'}
         </AnswerCell>
@@ -221,7 +227,7 @@ function InternetAnswer({
           <span className="flex flex-col gap-0.5">
             {dns.length > 0 && <Mono>{dns.join(', ')}</Mono>}
             <span>
-              {proto === 'static'
+              {proto === 'static' && other === undefined
                 ? 'Your provider’s, as set below.'
                 : 'Your provider’s. The router uses them unless the DNS page chooses others.'}
             </span>
