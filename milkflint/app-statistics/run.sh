@@ -4,7 +4,8 @@
 # about a router's network chip, its Wi-Fi or its speed.
 #
 # run.sh <folder> [core|stress|sqm]. The folder holds:
-#   bin/             nlbwmon, nlbw and milkflint-apps for the virtual router
+#   bin/             nlbwmon, nlbw and milkflint-apps for the virtual router;
+#                    nlbwmon.orig, if there, is one without our changes
 #   firewall4/       its source with our patches; ucode/ a built ucode
 #   nDPI/            its source, for the recorded connections
 # and, for a virtual router of this computer's type:
@@ -17,8 +18,10 @@
 # sqm needs the kernel patches of targets/overlays/sqm-offload.
 set -e
 W=$(readlink -f "$1"); H=$(dirname "$(readlink -f "$0")"); PART=${2:-core}
+python3 -I "$H/judge.py" --self-test
 rm -rf "$W/tests" "$W/ird"; mkdir -p "$W/tests" "$W"/ird/{bin,n,proc,dev}
 cp "$H"/*.{py,sh} "$H/../../package/milkflint/milkflint-apps/files/copy.nft" "$W/tests/"
+cp "$H/../../package/milkflint/nlbwmon/files/nlbwmon.init" "$W/tests/"
 cp -r "$H/stub" "$H/page-call.uc" "$W/tests/"
 # the page's plugin calls the installed programs
 sed "s#\`nlbw #\`$W/bin/nlbw -p $W/tests/protocols #; s#/usr/sbin/#$W/bin/#g" \

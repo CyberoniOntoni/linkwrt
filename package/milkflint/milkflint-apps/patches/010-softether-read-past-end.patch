@@ -1,0 +1,29 @@
+Two reads past the end of a packet in the SoftEther reader (CVE-2026-116744).
+From nDPI's own branch: ca9d819151606377ac53305583fe819748c69be2 and
+b9251f9122e28907c8810a9e6084df1b7e6abc9b. Neither is in a release yet.
+
+diff --git a/src/lib/protocols/softether.c b/src/lib/protocols/softether.c
+index fbafae1..917e325 100644
+--- a/src/lib/protocols/softether.c
++++ b/src/lib/protocols/softether.c
+@@ -200,7 +200,8 @@ static int dissect_softether_host_fqdn(struct ndpi_flow_struct *flow,
+   payload += value_siz;
+   payload_len -= value_siz;
+ 
+-  if(strncmp(val1.value.ptr.value_str, "host_name", value_siz) == 0)
++  if(val1.value_size == NDPI_STATICSTRING_LEN("host_name") &&
++     memcmp(val1.value.ptr.value_str, "host_name", NDPI_STATICSTRING_LEN("host_name")) == 0)
+     got_hostname = 1;
+ 
+   for (; tuple_count > 0; --tuple_count) {
+@@ -225,8 +226,8 @@ static int dissect_softether_host_fqdn(struct ndpi_flow_struct *flow,
+       got_fqdn = 0;
+     }
+ 
+-    if(val2.type == VALUE_DATA && val2.value_size > 0 &&
+-       strncmp(val2.value.ptr.value_str, "ddns_fqdn", val2.value_size) == 0)	{
++    if(val2.type == VALUE_DATA && val2.value_size == NDPI_STATICSTRING_LEN("ddns_fqdn") &&
++       memcmp(val2.value.ptr.value_str, "ddns_fqdn", NDPI_STATICSTRING_LEN("ddns_fqdn")) == 0)	{
+       got_fqdn = 1;
+     }
+ 

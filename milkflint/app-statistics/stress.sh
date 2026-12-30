@@ -1,4 +1,5 @@
-# Part of router.sh: many new connections, and a full database.
+# Part of router.sh: many new connections, a full database and one with too
+# many rows for a firmware without names.
 
 sysctl -qw net.netfilter.nf_conntrack_max=262144
 ip r add 10.11.13.0/24 via 10.11.12.2; ip -n net r add blackhole 10.11.13.0/24	# nobody answers there
@@ -41,5 +42,37 @@ for i in $(seq 101 120); do
 done
 sleep 5; kill $NLB; wait $NLB 2>/dev/null; count; sleep 1
 ok "names switched off, then full: the counter starts again" "[ $had -gt 0 ] && kill -0 $NLB && $WORK/bin/nlbw -c json -g ip -p $H/protocols | grep -q 192.168.26.120"
+
+echo "== 9 names were on, and 12,000 rows are there"
+# The init script of the router says how many rows are allowed.
+rows_allowed() { # $1 is it on?
+	(
+		. /dev/stdin <<<"$(sed -n '/^add_apps()/,/^}/p' $H/nlbwmon.init | sed "s#/usr/sbin/#$WORK/bin/#")"
+		config_get() { eval "$1=\$4"; }
+		uci() { echo "$ON"; }
+		mkdir() { :; }; chgrp() { :; }; chmod() { :; }
+		procd_append_param() { [ "$2" != -L ] || echo "$3"; }
+		ON=$1; add_apps main
+	)
+}
+answers() { for _ in $(seq 30); do totals 2>/dev/null | grep -q columns && return; sleep 1; done; false; }
+totals() { $WORK/bin/nlbw -c json -g mac -p $H/protocols; }
+file=/run/db/$(date +%Y%m01).db.gz; ZIP=-Z	# as on the router
+off=$(rows_allowed 0); on=$(rows_allowed 1)
+ok "more rows with names ($on), as many as any nlbwmon reads without ($off)" "[ $on -gt $off ] && [ $off -le 10000 ]"
+for kind in ports names; do
+	fresh; kill $NLB; wait $NLB 2>/dev/null	# leaves an empty file
+	python3 $H/dbmany.py $file 12000 $kind
+	NAMES="-A $S/names.sock"; LIMIT=$on; count; answers; before=$(totals)
+	kill $NLB; wait $NLB 2>/dev/null; NAMES=; LIMIT=$off; count; answers
+	ok "$kind: names switched off, the counter starts with the same totals" "kill -0 $NLB && [ -n '$before' ] && [ '$before' = \"\$(totals)\" ]"
+	left=$(python3 $H/dbapps.py $file all)
+	ok "$kind: its file has fewer rows for a firmware without names ($left)" "[ $left -gt 0 ] && [ $left -le 10000 ]"
+	if [ -x $WORK/bin/nlbwmon.orig ]; then
+		kill $NLB; wait $NLB 2>/dev/null
+		$WORK/bin/nlbwmon.orig -o /run/db -p $H/protocols -i 1h -I 1 -G 10 -Z -L 10000 -s 192.168.26.0/24 & NLB=$!
+		answers; ok "$kind: the counter without our changes starts with it" "kill -0 $NLB && [ '$before' = \"\$(totals)\" ]"
+	fi
+done
 
 [ $FAIL = 0 ] && echo "ALL PASSED" || echo "SOMETHING FAILED"

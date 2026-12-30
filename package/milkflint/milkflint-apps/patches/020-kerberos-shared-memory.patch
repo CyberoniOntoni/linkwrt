@@ -1,0 +1,33 @@
+Kerberos writes a name before it knows that the message is Kerberos. The same
+memory holds pointers of SIP, TLS and others: two small packets made nDPI free
+an address that the sender chose (GHSA-hp25-h2r7-vw5r; its page says that no
+release has it, but 6.1 does). nDPI's own fix, 4eec73db, is for a newer reader
+of Kerberos and does not apply to 6.1. Here the memory is put back instead.
+
+diff --git a/src/lib/protocols/kerberos.c b/src/lib/protocols/kerberos.c
+index 8756cfb..3f41f2f 100644
+--- a/src/lib/protocols/kerberos.c
++++ b/src/lib/protocols/kerberos.c
+@@ -498,6 +498,7 @@ static void ndpi_search_kerberos(struct ndpi_detection_module_struct *ndpi_struc
+   struct ndpi_packet_struct *packet = &ndpi_struct->packet;
+   u_int16_t sport = packet->tcp ? ntohs(packet->tcp->source) : ntohs(packet->udp->source);
+   u_int16_t dport = packet->tcp ? ntohs(packet->tcp->dest) : ntohs(packet->udp->dest);
++  u_int8_t saved[sizeof(flow->metadata.protos)];
+   int msg_type;
+ 
+   if((sport != KERBEROS_PORT) && (dport != KERBEROS_PORT)) {
+@@ -507,7 +508,14 @@ static void ndpi_search_kerberos(struct ndpi_detection_module_struct *ndpi_struc
+ 
+   NDPI_LOG_DBG(ndpi_struct, "search KERBEROS\n");
+ 
++  /* The names are written before the message is known to be Kerberos, to a
++     union where other protocols keep pointers that are freed */
++  memcpy(saved, &flow->metadata.protos, sizeof(saved));
++  memset(&flow->metadata.protos, 0, sizeof(flow->metadata.protos));
++
+   msg_type = krb_process_packet(ndpi_struct, flow);
++  if(msg_type <= 0)
++    memcpy(&flow->metadata.protos, saved, sizeof(saved));
+   if(msg_type < 0) {
+     NDPI_EXCLUDE_DISSECTOR(ndpi_struct, flow);
+     return;

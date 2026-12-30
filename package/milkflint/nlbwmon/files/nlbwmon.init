@@ -60,10 +60,11 @@ add_apps() {
 
 	config_get limit "$1" database_limit 10000
 
-	# also when that is off now: a database over its limit can't be read again
-	[ -x /usr/sbin/milkflint-apps ] && [ "$limit" = 10000 ] && limit=50000
-
 	if [ -x /usr/sbin/milkflint-apps ] && [ "$(uci -q get milkflint.datastats.apps)" = 1 ]; then
+		# not when names are off: a counter without our changes, in a firmware
+		# that comes later, reads 10,000 rows and does not start with more
+		[ "$limit" = 10000 ] && limit=50000
+
 		mkdir -p /var/run/milkflint-apps
 		chgrp milkapps /var/run/milkflint-apps
 		chmod 2750 /var/run/milkflint-apps

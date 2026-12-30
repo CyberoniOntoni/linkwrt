@@ -37,7 +37,7 @@ mkdir -p $S /run/db /run/tmp; chgrp nogroup $S; chmod 2750 $S
 
 NAMES="-A $S/names.sock"
 count() {
-	$WORK/bin/nlbwmon $NAMES -o /run/db -p $H/protocols -r 2s -i 1h -I ${DAY:-1} -G 10 -L ${LIMIT:-50000} \
+	$WORK/bin/nlbwmon $NAMES ${ZIP:-} -o /run/db -p $H/protocols -r 2s -i 1h -I ${DAY:-1} -G 10 -L ${LIMIT:-50000} \
 		-s 192.168.26.0/24 -s 2001:db8:1000:1::/64 & NLB=$!
 }
 detect() { $WORK/bin/milkflint-apps -d $S -u nobody -v >>/run/names.log & APP=$!; }

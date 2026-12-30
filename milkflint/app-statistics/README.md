@@ -25,6 +25,12 @@ the Flint 4 and the Beryl AX. On the others the page is as it was.
 
 Before a router goes back to a firmware without this and keeps its settings, turn
 **Name applications** off. The counter there reads 10,000 rows at most and does
-not start with a longer file; ours can have 50,000 while names are on.
+not start with a longer file; ours can have 50,000 while names are on. When they
+go off, the rows with the least traffic go to the row "other" of their device,
+so that the file has fewer than 10,000 again.
+
+`bad-packets.c` sends the detector packets that nDPI 6.1 reads or frees wrongly
+without our patches. It needs nDPI built with a sanitizer; its header says how.
+Run it, and these tests, with every new version of nDPI.
 
 nDPI's readers of TLS, QUIC, DNS and DHCP are free for not-for-profit use only.

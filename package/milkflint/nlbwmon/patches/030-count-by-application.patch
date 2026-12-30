@@ -282,7 +282,7 @@ index 0000000..7514675
 +
 +#endif /* __APPS_H__ */
 diff --git a/database.c b/database.c
-index 7693673..e19864a 100644
+index 7693673..617fbcd 100644
 --- a/database.c
 +++ b/database.c
 @@ -37,6 +37,7 @@
@@ -333,7 +333,49 @@ index 7693673..e19864a 100644
  static int
  database_gzclose(gzFile gz)
  {
-@@ -605,15 +639,153 @@ database_cleanup(void)
+@@ -541,23 +575,37 @@ out:
+ 	return -errno;
+ }
+ 
++/* Reads all rows of a file, also when they are more than the limit */
+ int
+ database_load(struct dbhandle *h, const char *path, uint32_t timestamp)
+ {
++	uint32_t limit = h ? h->limit : 0;
+ 	char name[256];
+ 	struct stat s;
++	int err;
++
++	if (h)
++		h->limit = 0;
+ 
+ 	snprintf(name, sizeof(name), "%s/%u.db.gz", path, timestamp);
+ 
+-	if (!stat(name, &s))
+-		return database_restore_gzip(h, name, timestamp);
++	if (!stat(name, &s)) {
++		err = database_restore_gzip(h, name, timestamp);
++		goto out;
++	}
+ 
+ 	snprintf(name, sizeof(name), "%s/%u.db", path, timestamp);
+ 
+ 	if (!stat(name, &s))
+-		return database_restore_mmap(h, name, timestamp, s.st_size);
++		err = database_restore_mmap(h, name, timestamp, s.st_size);
++	else
++		err = -errno;
+ 
+-	return -errno;
++out:
++	if (h)
++		h->limit = limit;
++
++	return err;
+ }
+ 
+ int
+@@ -605,15 +653,247 @@ database_cleanup(void)
  	return -errno;
  }
  
@@ -390,15 +432,109 @@ index 7693673..e19864a 100644
 +		return false;
 +
 +	copy->limit = (*h)->limit;
-+
-+	/* the copy grew without a limit: more rows than that can't be read again */
-+	if (copy->limit && copy->size > copy->limit)
-+		copy->size = copy->limit;
-+
 +	database_free(*h);
 +	*h = copy;
 +
 +	return true;
++}
++
++static int
++database_cmp_traffic(const void *a, const void *b)
++{
++	const struct record *r1 = *(const struct record * const *)a;
++	const struct record *r2 = *(const struct record * const *)b;
++	uint64_t t1 = be64toh(r1->in_bytes) + be64toh(r1->out_bytes);
++	uint64_t t2 = be64toh(r2->in_bytes) + be64toh(r2->out_bytes);
++
++	return (t1 < t2) - (t1 > t2);
++}
++
++/* Brings a database that was read with more rows than the limit under it: the
++ * rows with the least traffic go to the row "other" of their device. A fifth
++ * stays free, as a full database overwrites rows. True if there were more. */
++bool
++database_fit(struct dbhandle **h)
++{
++	uint32_t i, keep, entries = db_entries((*h)->db), limit = (*h)->limit;
++	struct dbhandle *copy, *devices;
++	struct record rec, **rows;
++	bool fits = false;
++
++	if (!limit)
++		return false;
++
++	if (entries <= limit) {
++		/* room for more rows than that would let it grow over the limit */
++		if ((*h)->size > limit)
++			(*h)->size = limit;
++
++		return false;
++	}
++
++	rows = calloc(entries, sizeof(*rows));
++	copy = database_init(&(*h)->db->interval, false, 0);
++	devices = database_init(&(*h)->db->interval, false, 0);
++
++	if (!rows || !copy || !devices)
++		goto out;
++
++	for (i = 0; i < entries; i++) {
++		rows[i] = &(*h)->db->records[i];
++		rec = *rows[i];
++		rec.proto = 0;
++		rec.dst_port = 0;
++
++		if (database_insert(devices, &rec))
++			goto out;
++	}
++
++	qsort(rows, entries, sizeof(*rows), database_cmp_traffic);
++
++	keep = limit - limit / 5;
++	keep -= (db_entries(devices->db) < keep) ? db_entries(devices->db) : keep;
++
++	for (i = 0; i < entries; i++) {
++		rec = *rows[i];
++
++		if (i >= keep) {
++			rec.proto = 0;
++			rec.dst_port = 0;
++		}
++
++		/* more devices than rows: the ones with the least traffic go */
++		if (db_entries(copy->db) >= limit) {
++			database_update(copy, &rec);
++			continue;
++		}
++
++		if (database_insert(copy, &rec))
++			goto out;
++	}
++
++	copy->db->timestamp = (*h)->db->timestamp;
++	copy->pristine = (*h)->pristine;
++	copy->limit = limit;
++
++	if (copy->size > limit)
++		copy->size = limit;
++
++	fits = true;
++
++out:
++	if (fits) {
++		database_free(*h);
++		*h = copy;
++	}
++	else if (copy) {
++		database_free(copy);
++	}
++
++	if (devices)
++		database_free(devices);
++
++	free(rows);
++
++	return fits;
 +}
 +
 +/* The same for the files of all other periods: one can have ended while
@@ -489,7 +625,7 @@ index 7693673..e19864a 100644
  		if (err)
  			return err;
 diff --git a/database.h b/database.h
-index 77ece00..fae0925 100644
+index 77ece00..64e4777 100644
 --- a/database.h
 +++ b/database.h
 @@ -99,6 +99,9 @@ struct dbhandle * database_init(const struct interval *intv, bool prealloc,
@@ -502,11 +638,12 @@ index 77ece00..fae0925 100644
  
  void database_reorder(struct dbhandle *h, avl_tree_comp sort_fn,
                        void *sort_ptr);
-@@ -112,6 +115,8 @@ int database_load(struct dbhandle *h, const char *path, uint32_t timestamp);
+@@ -112,6 +115,9 @@ int database_load(struct dbhandle *h, const char *path, uint32_t timestamp);
  
  int database_archive(struct dbhandle *h);
  int database_cleanup(void);
 +bool database_drop_apps(struct dbhandle **h);
++bool database_fit(struct dbhandle **h);
 +void database_forget_apps(void);
  
  void database_free(struct dbhandle *h);
@@ -602,7 +739,7 @@ index 489dee1..5544b9c 100644
  			database_insert_delayed(&r);
  		else
 diff --git a/nlbwmon.c b/nlbwmon.c
-index 27eacba..0e52348 100644
+index 27eacba..0e46382 100644
 --- a/nlbwmon.c
 +++ b/nlbwmon.c
 @@ -51,6 +51,7 @@
@@ -613,7 +750,32 @@ index 27eacba..0e52348 100644
  
  #ifdef HAVE_ULOOP_INTERVAL
  # define uloop_timer_type uloop_interval
-@@ -112,6 +113,7 @@ static void handle_shutdown(int sig)
+@@ -81,6 +82,15 @@ struct options opt = {
+ };
+ 
+ 
++/* What was read can have names that are not wanted any more, and more rows than
++ * the limit of now. True if the database changed. */
++static bool tidy_database(void)
++{
++	bool changed = !opt.apps_socket && database_drop_apps(&gdbh);
++
++	return database_fit(&gdbh) || changed;
++}
++
+ static void save_persistent(uint32_t timestamp)
+ {
+ 	int err;
+@@ -96,6 +106,8 @@ static void save_persistent(uint32_t timestamp)
+ 			fprintf(stderr, "Unable to load existing database: %s\n",
+ 			        strerror(-err));
+ 		}
++
++		tidy_database();
+ 	}
+ 
+ 	err = database_save(gdbh, opt.db.directory, timestamp, opt.db.compress);
+@@ -112,6 +124,7 @@ static void handle_shutdown(int sig)
  	uint32_t timestamp = interval_timestamp(&opt.archive_interval, 0);
  
  	save_persistent(timestamp);
@@ -621,7 +783,7 @@ index 27eacba..0e52348 100644
  
  	if (sig == SIGTERM) {
  		snprintf(path, sizeof(path), "%s/0.db", opt.tempdir);
-@@ -162,6 +164,7 @@ handle_refresh(struct uloop_timer_type *tm)
+@@ -162,6 +175,7 @@ handle_refresh(struct uloop_timer_type *tm)
  		return;
  	}
  
@@ -629,7 +791,7 @@ index 27eacba..0e52348 100644
  	database_save(gdbh, opt.tempdir, 0, false);
  }
  
-@@ -215,8 +218,12 @@ server_main(int argc, char **argv)
+@@ -215,8 +229,12 @@ server_main(int argc, char **argv)
  	int optchr, err;
  	char *e;
  
@@ -643,7 +805,7 @@ index 27eacba..0e52348 100644
  		case 'b':
  			opt.netlink_buffer_size = (int)strtol(optarg, &e, 0);
  			if (e == optarg || *e || opt.netlink_buffer_size < 32768) {
-@@ -312,6 +319,7 @@ server_main(int argc, char **argv)
+@@ -312,6 +330,7 @@ server_main(int argc, char **argv)
  	}
  
  	database_cleanup();
@@ -651,18 +813,18 @@ index 27eacba..0e52348 100644
  
  	gdbh = database_init(&opt.archive_interval, opt.db.prealloc, opt.db.limit);
  
-@@ -334,6 +342,10 @@ server_main(int argc, char **argv)
+@@ -334,6 +353,10 @@ server_main(int argc, char **argv)
  		exit(1);
  	}
  
-+	/* the file of this period has them too */
-+	if (!opt.apps_socket && database_drop_apps(&gdbh))
++	/* the file of this period is the same */
++	if (tidy_database())
 +		save_persistent(interval_timestamp(&opt.archive_interval, 0));
 +
  	err = init_protocols(opt.protocol_db);
  
  	if (err) {
-@@ -350,6 +362,15 @@ server_main(int argc, char **argv)
+@@ -350,6 +373,15 @@ server_main(int argc, char **argv)
  		exit(1);
  	}
  
