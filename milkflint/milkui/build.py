@@ -193,6 +193,7 @@ def lay_out(work: Path, dist: Path, address: str, public_key: str) -> Path:
     put(own / "start-page", root / "usr/libexec/milkui/start-page", 0o755)
     put(own / "older-ucode.uc", root / "usr/libexec/milkui/older-ucode.uc", 0o755)
     for_older_ucode([root / "usr", root / "www/cgi-bin"], "/usr/libexec/milkui")
+    put(own / "line-again", root / "etc/hotplug.d/iface/17-milkui-mwan3")
     put(own / "luci-closed.uc", root / "usr/share/milkui/luci-closed.uc")
     put(own / "first-start", root / "etc/uci-defaults/90-milkui", 0o755)
     # the source, and what gets LinkUI again after an upgrade of OpenWrt took the package away

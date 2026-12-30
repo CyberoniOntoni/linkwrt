@@ -44,6 +44,16 @@ function copies(root) {
 	return out;
 }
 
+// The fingerprint of the file that a package was installed from
+export function print_in_world(name) {
+	for (let line in lines('/etc/apk/world')) {
+		const m = match(line, NAME);
+		if (m?.[1] == name)
+			return print_of(m[3]);
+	}
+	return null;
+};
+
 export function names(db) {
 	const out = {};
 	for (let line in lines(db))
@@ -117,8 +127,23 @@ export function clean(root) {
 			unlink(c.path);
 };
 
+// A file in the format of apk 2, a tar that the tools of some programs still
+// make (Tachyon). apk installs it, but its adbdump does not know it.
+function read_older(path) {
+	const p = popen(`tar -xzOf '${replace(path, "'", "'\\''")}' .PKGINFO 2>/dev/null | head -c 65536`, 'r');
+	const info = {};
+	for (let line in split(p?.read('all') ?? '', '\n')) {
+		const m = match(line, /^(pkgname|pkgver) = ([^ ]+)$/s);
+		if (m)
+			info[m[1]] ??= m[2];
+	}
+	p?.close();
+	return { name: info.pkgname, version: info.pkgver };
+}
+
 // Name, version and fingerprint of a package file, or null. The first lines
-// have them; the list of its files, which can be long, comes after.
+// have them; the list of its files, which can be long, comes after. One in the
+// older format has no fingerprint here: apk writes it in its world (print_in_world).
 export function read_file(path) {
 	const p = popen(`apk adbdump -- '${replace(path, "'", "'\\''")}' 2>/dev/null`, 'r');
 	if (!p)
@@ -133,7 +158,9 @@ export function read_file(path) {
 			out[m[1]] = m[2];
 	}
 	p.close();
-	return match(out.name ?? '', /^[A-Za-z0-9][A-Za-z0-9._+-]*$/s) && match(out.hashes ?? '', /^[0-9a-f]{40}$/s) ? out : null;
+	const older = out.name == null;
+	const file = older ? read_older(path) : out;
+	return match(file.name ?? '', /^[A-Za-z0-9][A-Za-z0-9._+-]*$/s) && (older || match(file.hashes ?? '', /^[0-9a-f]{40}$/s)) ? file : null;
 };
 
 // A copy must not fill the storage that the settings are on.
@@ -175,7 +202,8 @@ export function keep_from(pid) {
 			continue;
 		const file = read_file(path);
 		// the copy counts only when apk's world has this very fingerprint
-		if (file && missing[file.name] && keep_copy(file.name, file.hashes, path))
+		const print = file && missing[file.name] ? file.hashes ?? print_in_world(file.name) : null;
+		if (print && keep_copy(file.name, print, path))
 			push(out, file.name);
 	}
 	return out;

@@ -1,15 +1,17 @@
-# LinkWRT 4.0.2
+# LinkWRT 4.0.3
 
 <p align="center"><img src="https://github.com/REFFIXX/LinkWRT/raw/main/media/banner.svg" width="100%" alt="LinkWRT"></p>
 
 **An update for all five routers.** It makes access point mode better, repairs what you told us about, and has a fix for the 10G WAN port of the Flint 4. Thank you!
+
+There is no 4.0.2: we found one more thing to repair just before it came out, so everything that was planned for it is in here.
 
 ## New
 
 - **Access point mode: your devices have names.** All Devices and Live Traffic ask the DNS server of your network for the names, so they no longer show only addresses.
 - **Live Traffic** explains what it can see in access point mode: only the traffic of the access point itself.
 - **All Devices: the link speed.** Each wired device shows the speed of its cable, and a device on Wi-Fi shows its link below what it uses now. (Format88, kit132)
-- **Your own packages come back after an upgrade, also from a file.** The router now keeps a copy of a package that you installed over SSH, or that the installer of a program added, like Tachyon. One that you installed before this version needs that once more. (Format88)
+- **Your own packages come back after an upgrade, also from a file.** The router now keeps a copy of a package that you installed over SSH, or that the installer of a program added, like Tachyon. One that you installed before this version needs that once more. **Install from a file** also takes packages in the older apk format now, like the one of Tachyon. (Format88)
 - **Sign in with Cloudflare Access.** When you open your router through its Cloudflare Tunnel, the people on your list come in without the admin password. The router checks each sign-in itself. It is off until you set it up on the **Cloudflare Tunnel** page, and the admin password always works. (admonstrator)
 - **Check a saved VPN server.** The menu of a profile in **Send Through a VPN** has **Check**: it tries that server on the side, and the VPN that you use stays on. For WireGuard. (ABovsh)
 - **The address of the pages is now `/linkwrt/`.** Your old bookmarks still work. (Format88)

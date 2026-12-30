@@ -148,6 +148,26 @@ same "not when packages do not come back" "$(apk info -e zz-try; ls /etc/milkfli
 uci delete milkflint.packages; uci commit milkflint
 apk del zz-try >/dev/null 2>&1
 rm -r /lib/apk/commit_hooks.d/milkflint-packages "/tmp/some'where; it"
+# The older format of apk 2, as the package of Tachyon: apk installs it, and its world has the fingerprint.
+older=H4sIAAAAAAAC/+2US07DMBCGs84pcoEmM47tOEiV6AaKimilcoHxi6A+FbuocHockJBYsAwSot/GM99IM6vfZVVW1ys6zx1Z12ejAJ/89AIC/6o/PAJDyIpz9gucQqQ+nc/+J1IVs9Vi8rhc3q9L0zmzCadduZ7PcCo8kPbga20ByTBP3CpuBfKm1ZrXtUTDwbk8u/BnKVeL27uHm+WYN4ZQS85/zD8T+D3/0ADHrIBL/kfnuHna084V0+KwtSG+bl2e1Ivrk2EllHzS42CsCyYpKqILMT/129R0MR6vquqcU2+61O8PQ5GH57dhH4PcUqSOwjDTHmUNNRet4lDrRnomG4Mu4ZXzXjROt1wita1tGVNAyhsUVpMSDfPm8smMwztS4JSHAAgAAB+LCAAAAAAAAv/t1E0LgjAYwPGd+xRG53QvzXkJ8iYUKNgXULdhZAnOQX37hocg8Wov9PwuG148/Pc81nQBmhl2BOfD6YzPiXvIeYg8jt7Amr7o3C/Rf7Kuf3m6Bt/VXzAK/d/CD/xglxW3RBVSdfP1n+j+bE7w5rU/wZRg5N2g/+zCyIuz/fqYpofcr2pVnY29+HkSk62mshSUs0gWpaRKCaZYqLX7KLAk5UZzLSXXeoHAz+//tpGmvzfqI/ufstH8E4Ld/scw/7NbLYf8pl6oqm499wxgnAEA4B88APNmFukAEAAA
+print=7cb570c20cdb08f834a2f9d29c55c3186bffb9af
+upload $older
+same "a file in the older format is installed, and kept" "$(ask install_file | grep -o '"name":.*')" '"name": "oldstyle","version": "2.0.4-r1","copy": true}'
+same "its copy has the fingerprint of apk" "$(ls /etc/milkflint/packages)" "oldstyle-$print.apk"
+same "and it comes back" "$(ask restore_status | tr -d ' ' | grep -o '{"name":"oldstyle"[^}]*}')" '{"name":"oldstyle","file":true,"copy":true}'
+apk del oldstyle >/dev/null 2>&1
+printf 'copy oldstyle %s\n' $print >/etc/milkflint/packages-pending
+sh $tools/packages-restore
+same "it is back after an upgrade" "$(oldstyle; ls /etc/milkflint/packages-pending /etc/milkflint/packages-failed 2>/dev/null)" "old"
+ask remove '{"name":"oldstyle"}' >/dev/null
+same "removed, and its copy too" "$(apk info -e oldstyle; ls /etc/milkflint/packages)" ""
+upload $older
+cp $tools/packages-apk-hook /lib/apk/commit_hooks.d/milkflint-packages
+mv /tmp/milkflint-package.apk /tmp/tachyon-v2.apk
+apk add --allow-untrusted /tmp/tachyon-v2.apk >/dev/null 2>&1
+same "one that apk itself installed is kept too" "$(ls /etc/milkflint/packages)" "oldstyle-$print.apk"
+rm /lib/apk/commit_hooks.d/milkflint-packages /tmp/tachyon-v2.apk
+ask remove '{"name":"oldstyle"}' >/dev/null
 upload QURCZHN0cdIrSM5Ot2BkAAMNRoYH7Nm5+Sm6VVVshnpGukWGbCFFlQq5qWx5+YlFyRnMvp4hLEX5+SUMDCxA9W8ZGQQ0GRgaQJgZYgSDAQPDA+bS4iIQ3wcoDuIzVVUpzHiV56+Yr79l2/z/s61cWnQsMnKWtX7+GnukJ9Z+o0D1E9WHBtkgM5cgmckG5McA6RaQmQwMAg0MDArxQD470Hz9pMw8JqD8FKAcSN8aqF1bgFikXla5ecKzqWEJW6fu4jzlMi+0e1kvUA0vEHMA1QkA8RkgFgdiOSBWBWIGLABkJ8hsB6CZAUC8B+IOhidAWgIYVvxQf4OCLyOTiwEA
 same "a kernel module is refused" "$(ask install_file | grep -c 'Blocked')$(apk info -e kmod-zz)" 1
 upload QURCZHN0cdIrSM5OD2FkAAMXRoYHbFVVuimpBYyGjClsefmJRckZzL6eIZx5+SW6JRmpRalMQHVyDAwNIFqDgeEBS1F+fgmQzQLEbxkZBCyAciDMDDGSwQGohrm0uAjEjwGKg/hMVVUKM17l+Svm62/ZNv//bCuXFh2LjJxlrZ+/xh7pibXfKFD9RPWhQTbIzCVIZrIB+TlAegrITAYGgQkMDAr5QD470Hz9pMw8kJuWgNwEpPdA7ToCxCJeW/3/RifMvCfh+trM4/DGJa9ECkWBagSAmAOojh+I7wCxIBALA7EUEDNgAcwQLWBgALUnAEgnAPEZiJsYvgBpE2A4gtTwQ8MBFLwZmVwMAA==
