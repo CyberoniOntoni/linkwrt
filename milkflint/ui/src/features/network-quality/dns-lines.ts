@@ -46,7 +46,7 @@ export function dnsNotes(keys: readonly string[]): string[] {
   if (keys.length > 1)
     notes.push(
       encrypted
-        ? 'Each DNS server is asked over plain DNS. Your encrypted lookups reach the same server. The score uses the first.'
+        ? 'Each DNS server is asked over plain DNS. Your encrypted lookups reach the same server. One that takes only encrypted DNS is timed by how fast it accepts a connection. The score uses the first.'
         : 'The score uses the first.',
     );
   const caching = new Set(

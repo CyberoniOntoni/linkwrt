@@ -296,6 +296,23 @@ export const providers = {
       },
     ],
   },
+  dnsbunker: {
+    label: 'DNSBunker',
+    protos: ['doh', 'dot', 'doq'],
+    servers: [
+      {
+        name: 'Standard',
+        description: 'Blocks ads, trackers and malware. One server, in Germany.',
+        blocks: ['ads', 'malware'],
+        dnssec: true,
+        doh: 'https://dnsbunker.org/dns-query',
+        dot: 'tls://dnsbunker.org',
+        doq: 'quic://dnsbunker.org',
+        v4: ['185.250.250.61'],
+        v6: ['2a0a:51c1:a:ea::'],
+      },
+    ],
+  },
 } as const satisfies Record<string, DnsProvider>;
 
 export type ProviderId = keyof typeof providers;

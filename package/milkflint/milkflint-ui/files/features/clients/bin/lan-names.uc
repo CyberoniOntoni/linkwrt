@@ -154,6 +154,19 @@ export function arp_question(own, ip) {
 	return hexdec(`ffffffffffff${mac}08060001080006040001${mac}00000000${NOBODY}${sprintf('%08x', to_int(ip))}`);
 };
 
+export const ETH_ARP = 0x0806;
+
+// A socket that hears ARP. The kernel wants the number in network order: ucode up to the one of
+// OpenWrt 25.12 hands it over as it is, and a newer one turns it by itself. The socket knows what it got.
+export function arp_socket(socket) {
+	const listen = (protocol) => socket.create(socket.AF_PACKET, socket.SOCK_RAW | socket.SOCK_NONBLOCK, protocol);
+	const ear = listen(ETH_ARP);
+	if (!ear || ear.sockname()?.protocol == ETH_ARP)
+		return ear;
+	ear.close();
+	return listen(0x0608);
+};
+
 // Who sent an ARP frame, question or answer: { mac, ip }. It comes from any device, so all of it is checked.
 export function arp_sender(frame) {
 	const h = (type(frame) == 'string') ? lc(hexenc(substr(frame, 0, 42))) : '';

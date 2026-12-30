@@ -427,8 +427,9 @@ export function dns_targets(opts) {
 				for (let url in [ ...as_list(c?.get('dnsproxy', 'servers', 'upstream')), ...as_list(c?.get('dnsproxy', 'servers', 'fallback')) ]) {
 					// a DNS stamp (sdns://) or an IPv6 address can't be asked this way
 					const m = match(url, /^(https|tls|quic):\/\/([A-Za-z0-9.-]+)/);
+					// where it takes a connection, for one that does not answer plain DNS
 					if (m)
-						add({ key: m[2], host: m[2], addr: resolve(PLAIN_HOST[m[2]] ?? m[2]) });
+						add({ key: m[2], host: m[2], addr: resolve(PLAIN_HOST[m[2]] ?? m[2]), ports: m[1] == 'tls' ? [ 853, 443 ] : [ 443, 853 ] });
 				}
 				if (length(out) == before)
 					add(local_target(f.addr, f.port, f.program ?? 'dnsproxy'));

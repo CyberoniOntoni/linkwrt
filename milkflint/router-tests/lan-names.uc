@@ -3,7 +3,7 @@
 'use strict';
 
 import { mkdir, readfile as read, unlink as gone, writefile as write } from 'fs';
-import { STATE, addresses, arp_question, arp_sender, clean_name, dhcp_off, home_dns, hosts, is_device, is_private, merge, other_networks, reverse_name, servers, short_names } from '/usr/libexec/milkflint/lan-names.uc';
+import { ETH_ARP, STATE, addresses, arp_question, arp_sender, arp_socket, clean_name, dhcp_off, home_dns, hosts, is_device, is_private, merge, other_networks, reverse_name, servers, short_names } from '/usr/libexec/milkflint/lan-names.uc';
 
 let failed = false;
 function check(what, ok) {
@@ -73,6 +73,17 @@ check('a name without its domain, and none where there is none', sprintf('%J', s
 mkdir('/tmp/milkflint');
 const kept = read(STATE);
 write(STATE, 'not json');
+// ucode of OpenWrt 25.12 gives the kernel the number as it is, a newer one turns it
+const turn = (v) => ((v & 0xff) << 8) | (v >> 8);
+for (let turns in [ false, true ]) {
+	const open = {};
+	const ear = arp_socket({ AF_PACKET: 17, SOCK_RAW: 3, SOCK_NONBLOCK: 2048, create: (family, kind, protocol) => {
+		open[protocol] = true;
+		return { sockname: () => ({ protocol: turns ? protocol : turn(protocol) }), close: () => delete open[protocol] };
+	} });
+	check(`ARP is heard ${turns ? 'with a ucode that turns the number' : 'with one that does not'}`, ear?.sockname()?.protocol == ETH_ARP && length(open) == 1);
+}
+check('and no socket is no error', arp_socket({ create: () => null }) == null);
 check('a broken file has no names', !length(hosts()));
 write(STATE, sprintf('%J', { hosts: { '02:00:00:00:00:51': { ips: [ '192.168.1.81' ], name: 'tv.home.arpa', seen: time() } } }));
 check('what was found', hosts()['02:00:00:00:00:51']?.ips?.[0] == '192.168.1.81');
