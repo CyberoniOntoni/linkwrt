@@ -141,11 +141,13 @@ export function AppShell({ route, title, children }: { route: Route; title: stri
           <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-scrim data-[state=open]:animate-[mf-fade-in_var(--mf-duration-base)_var(--mf-ease-standard)] lg:hidden" />
           <DialogPrimitive.Content
             onOpenAutoFocus={(e) => {
-              if (!toSearch.current) return;
-              toSearch.current = false;
+              // the first field is the search: in focus, it opens a phone's keyboard over the menu
               e.preventDefault();
-              if (e.currentTarget instanceof HTMLElement)
-                e.currentTarget.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+              const search = toSearch.current;
+              toSearch.current = false;
+              if (!(e.currentTarget instanceof HTMLElement)) return;
+              if (search) e.currentTarget.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+              else e.currentTarget.focus();
             }}
             className="fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] border-r border-sidebar-border shadow-lg outline-none data-[state=open]:animate-[mf-drawer-in_var(--mf-duration-slow)_var(--mf-ease-enter)] lg:hidden"
           >

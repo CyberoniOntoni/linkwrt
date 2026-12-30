@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Reading } from '@/components/charts/place';
 import { getInterfaces, type NetworkInterface } from '@/lib/api/network';
 import { getConfig } from '@/lib/api/uci';
 import { call } from '@/lib/ubus';
@@ -47,6 +48,19 @@ const signalSchema = z
   .partial();
 
 export type Signal = z.output<typeof signalSchema> & { expires: number; checked: number };
+
+const liveSchema = z.object({
+  sample: z
+    .object({ generation: z.string(), dbm: z.number(), sinr: z.number().nullish(), time: z.number(), age: z.number() })
+    .nullish(),
+});
+
+/** Of a HiLink modem, at most three seconds old; undefined without a signal. */
+export async function liveSignal(device: string): Promise<Reading | undefined> {
+  const signal = AbortSignal.timeout(3000);
+  const { sample } = await call('milkflint.modem', 'signal', { device, live: true }, liveSchema, { signal });
+  return sample ? { ...sample, peer: sample.generation } : undefined;
+}
 
 export async function loadSignal(device: string): Promise<Signal> {
   const start = Date.now();

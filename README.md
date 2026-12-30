@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/REFFIXX/LinkWRT/releases"><img src="https://img.shields.io/badge/release-4.0.4-ffd866?style=flat-square&labelColor=0b1013" alt="Release 4.0.4"></a>
+  <a href="https://github.com/REFFIXX/LinkWRT/releases"><img src="https://img.shields.io/badge/release-4.0.5-ffd866?style=flat-square&labelColor=0b1013" alt="Release 4.0.5"></a>
   <img src="https://img.shields.io/badge/base-OpenWrt-66d9ef?style=flat-square&labelColor=0b1013" alt="Based on OpenWrt">
   <img src="https://img.shields.io/badge/kernel-6.18-ab9df2?style=flat-square&labelColor=0b1013" alt="Kernel 6.18">
   <img src="https://img.shields.io/badge/UI-LinkUI-a6e22e?style=flat-square&labelColor=0b1013" alt="With LinkUI">
@@ -50,9 +50,9 @@
 The `*` is the version. **Each file is for one router only.** Never put the file of one on another.
 
 > [!NOTE]
-> **LinkWRT 4.0.4** is out for all five routers. Download it for your [Flint 4](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.4-gl-be14000), [Flint 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.4-gl-mt6000), [Beryl AX](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.4-gl-mt3000), [Beryl 7](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.4-gl-mt3600be), or [Brume 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.4-gl-mt2500). [What is new](docs/RELEASE-4.0.4.md) · [What came with 4.0.0](docs/RELEASE-4.0.0.md).
+> **LinkWRT 4.0.5** is out for all five routers. Download it for your [Flint 4](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.5-gl-be14000), [Flint 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.5-gl-mt6000), [Beryl AX](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.5-gl-mt3000), [Beryl 7](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.5-gl-mt3600be), or [Brume 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.5-gl-mt2500). [What is new](docs/RELEASE-4.0.5.md) · [What came with 4.0.0](docs/RELEASE-4.0.0.md).
 >
-> **Slate 7 Pro:** a first [beta](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.4-beta2-gl-be10000) is out. Keep the GL.iNet firmware at hand, and [tell us](https://github.com/REFFIXX/LinkWRT/issues) what works.
+> **Slate 7 Pro:** a first [beta](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.5-beta1-gl-be10000) is out. Keep the GL.iNet firmware at hand, and [tell us](https://github.com/REFFIXX/LinkWRT/issues) what works.
 
 **Your router is not here, or you want to keep its firmware?** Then take only the UI: **[LinkUI](https://github.com/REFFIXX/LinkUI)**.
 

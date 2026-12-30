@@ -3,7 +3,7 @@
 'use strict';
 
 import { mkdir, readfile as read, unlink as gone, writefile as write } from 'fs';
-import { ETH_ARP, STATE, addresses, arp_question, arp_sender, arp_socket, clean_name, dhcp_off, home_dns, hosts, is_device, is_private, merge, other_networks, reverse_name, servers, short_names } from '/usr/libexec/milkflint/lan-names.uc';
+import { ETH_ARP, STATE, addresses, arp_question, arp_sender, arp_socket, clean_name, dhcp_off, home_dns, hosts, is_device, is_private, merge, other_networks, reverse_name, servers, short_names, silent } from '/usr/libexec/milkflint/lan-names.uc';
 
 let failed = false;
 function check(what, ok) {
@@ -84,6 +84,9 @@ for (let turns in [ false, true ]) {
 	check(`ARP is heard ${turns ? 'with a ucode that turns the number' : 'with one that does not'}`, ear?.sockname()?.protocol == ETH_ARP && length(open) == 1);
 }
 check('and no socket is no error', arp_socket({ create: () => null }) == null);
+const vlans = { 'br-guest': 'guest', 'br-iot': 'iot', 'br-cam': 'cam' };
+check('a network where nobody spoke gets a longer look', join(' ', silent(vlans, { 'br-guest': true }, { a: { network: 'cam' }, b: { ips: [] }, c: null })) == 'br-iot');
+check('also with nothing from the last time', length(silent(vlans, {}, null)) == 3);
 check('a broken file has no names', !length(hosts()));
 write(STATE, sprintf('%J', { hosts: { '02:00:00:00:00:51': { ips: [ '192.168.1.81' ], name: 'tv.home.arpa', seen: time() } } }));
 check('what was found', hosts()['02:00:00:00:00:51']?.ips?.[0] == '192.168.1.81');

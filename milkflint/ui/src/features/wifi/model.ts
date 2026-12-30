@@ -34,7 +34,7 @@ export const noFaster = 'It’s no faster. The router’s Wi-Fi chip encrypts wi
 // the group cipher too (broadcasts and multicasts, to every device). WPA
 // (v1) has no GCMP or 256-bit ciphers; TKIP is only offered where WPA is.
 export const cipherOptions = [
-  { value: 'ccmp', label: 'CCMP (AES)', modes: ['sae-mixed', 'sae', 'psk2', 'psk-mixed'], warning: undefined },
+  { value: 'ccmp', label: 'CCMP (AES)', modes: ['sae-mixed', 'sae-compat', 'sae', 'psk2', 'psk-mixed'], warning: undefined },
   {
     value: 'gcmp',
     label: 'GCMP',
@@ -86,6 +86,7 @@ export function cipherFits(cipher: string, security: string): boolean {
  */
 export const SECURITY_PLAIN: Record<string, string> = {
   'sae-mixed': 'WPA2/WPA3 (recommended)',
+  'sae-compat': 'WPA2/WPA3 compatibility (old devices)',
   sae: 'WPA3 only',
   psk2: 'WPA2 only',
   'psk-mixed': 'WPA/WPA2 (very old devices)',

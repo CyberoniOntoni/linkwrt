@@ -27,6 +27,7 @@ import { useFirewallActions } from '../firewall/use-actions';
 import { plural } from '../firewall/summary';
 import { ForwardsTable } from './forwards-table';
 import { type ForwardsSummary, forwardsSummary, headline } from './summary';
+import { TransferButtons } from './transfer-buttons';
 
 /** Whether anything on the internet can reach the router, and what to do when it can't. */
 function Reachable({ s }: { s: ForwardsSummary }): ReactElement {
@@ -192,6 +193,7 @@ export function PortForwardsPage(): ReactElement {
       <PageHeader
         title="Port Forwards"
         description="Let something on the internet reach a device at home, such as a game console or a camera."
+        actions={data !== undefined && <TransferButtons data={data} busy={actions.applying} onApply={save} />}
       />
       <div className="flex flex-col gap-4">
         <ApplyStatus state={state} />

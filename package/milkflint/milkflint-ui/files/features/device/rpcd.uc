@@ -92,12 +92,16 @@ function wpad() {
 	const st = stat('/usr/sbin/hostapd');
 	if (!st)
 		return { installed: false };
-	const key = `${st.mtime}-${st.size}`;
+	// the script that turns the settings into those of the program
+	const script = '/usr/share/ucode/wifi/iface.uc';
+	const its = stat(script);
+	const key = `${st.mtime}-${st.size}-${its?.mtime}-${its?.size}`;
 	if (wpad_time != key) {
 		wpad_seen = { installed: true };
 		for (let f in [ 'sae', 'owe', 'mesh', '11r', '11ax', '11be', 'eap', 'wps' ])
 			wpad_seen[f] = system(`/usr/sbin/hostapd -v${f} >/dev/null 2>&1`) == 0;
 		wpad_seen.mesh = system('/usr/sbin/wpa_supplicant -vmesh >/dev/null 2>&1') == 0;
+		wpad_seen['sae-compat'] = index(readfile(script) ?? '', "'sae-compat'") >= 0;
 		wpad_time = key;
 	}
 	return wpad_seen;

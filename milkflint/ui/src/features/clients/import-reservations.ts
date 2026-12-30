@@ -192,3 +192,9 @@ export function importChanges(rows: readonly ImportRow[], replace: boolean): Cha
   }
   return changes;
 }
+
+/** The reservations as the JSON list that the import reads. */
+export function exportReservations(existing: readonly ExistingReservation[]): string {
+  const rows = existing.flatMap((r) => (r.ip === undefined || r.ip === '' ? [] : [{ mac: r.mac, ip: r.ip, name: r.name }]));
+  return `${JSON.stringify(rows, null, 2)}\n`;
+}

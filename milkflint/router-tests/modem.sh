@@ -71,6 +71,8 @@ again; check "and stays off after an upgrade" "off" '@.pairing'
 ucode -L '/usr/libexec/milkflint/*.uc' /tests/test-modem-info.uc || failed=1
 answer=$(ubus call milkflint.modem signal '{"device":"usb0"}' | tr -d '\n\t')
 is "a phone has no mobile network readings" "$answer" '{}'
+answer=$(ubus call milkflint.modem signal '{"device":"usb0","live":true}' | tr -d '\n\t')
+is "a phone does not start a search" "$answer" '{}'
 
 # ---- the power of the USB port ----
 restart() { answer=$(ubus call milkflint.modem restart_usb | tr -d '\n\t'); }

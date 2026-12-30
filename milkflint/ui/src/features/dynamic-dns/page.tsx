@@ -17,6 +17,8 @@ import { Switch } from '@/components/ui/switch';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { call } from '@/lib/ubus';
+import { ago } from '../wifi-scan/model';
+import { LogDialog } from './log-dialog';
 import {
   blank,
   changes,
@@ -45,6 +47,7 @@ export function DynamicDnsPage(): ReactElement {
   const [originalEdit, setOriginalEdit] = useState<ServiceForm>();
   const [editingExisting, setEditingExisting] = useState(false);
   const [remove, setRemove] = useState<string>();
+  const [log, setLog] = useState<{ name: string; title: string }>();
   const applied = useCallback(() => {
     setEdit(undefined);
     setOriginalEdit(undefined);
@@ -96,6 +99,15 @@ export function DynamicDnsPage(): ReactElement {
         }
       />
       <ApplyStatus state={state} />
+      {log !== undefined && (
+        <LogDialog
+          name={log.name}
+          title={log.title}
+          onClose={() => {
+            setLog(undefined);
+          }}
+        />
+      )}
       <Note tone="warning" icon={<ShieldCheckIcon />} title="Dynamic DNS doesn’t open firewall ports">
         It makes the hostname lead to your router. Do not expose a private service without securing it.
       </Note>
@@ -124,6 +136,7 @@ export function DynamicDnsPage(): ReactElement {
               ) : (
                 data.map((s) => {
                   const name = value(s, '.name');
+                  const last = loaded?.last[name];
                   return (
                     <div key={name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
                       <div className="flex min-w-0 flex-col gap-1">
@@ -132,8 +145,30 @@ export function DynamicDnsPage(): ReactElement {
                           {value(s, 'service_name', 'Provider not set')} · {value(s, 'use_ipv6') === '1' ? 'IPv6' : 'IPv4'} ·{' '}
                           {enabled(s) ? 'Enabled' : 'Paused'}
                         </span>
+                        {enabled(s) && (
+                          <span className="text-xs text-muted-foreground">
+                            {last === undefined || last.age === null
+                              ? 'No update sent since the router started'
+                              : `Last update ${ago(last.age)}`}
+                            {last !== undefined && last.address !== '' && (
+                              <>
+                                {' '}
+                                · <span className="font-mono">{last.address}</span>
+                              </>
+                            )}
+                          </span>
+                        )}
                       </div>
                       <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setLog({ name, title: value(s, 'domain', name) });
+                          }}
+                        >
+                          Log
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"

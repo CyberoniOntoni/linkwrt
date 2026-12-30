@@ -1,5 +1,10 @@
 import * as info from 'modem-info';
 
+const cached = { time: 10, id: 'test', reading: { dbm: -89 } };
+assert(info.sample(cached, 'test', 11).time == 10);
+assert(info.sample(cached, 'test', 12).age == 2);
+assert(!info.sample(cached, 'test', 13));
+
 const signal = `<?xml version="1.0" encoding="UTF-8"?>
 <response>
 <pci>REDACTED</pci>
@@ -33,6 +38,13 @@ const month = `<response>
 
 const reading = info.parse(status, signal, plmn, month);
 assert(reading.network == 'LTE' && reading.generation == '4G' && reading.dbm == -113 && reading.sinr == 5);
+assert(info.liveSignal(signal).dbm == -113 && info.liveSignal(signal).sinr == 5);
+assert(info.liveSignal('<response><mode>2</mode><rscp>-97dBm</rscp></response>').generation == '3G');
+assert(info.liveSignal('<response><mode>1</mode><rssi>-98dBm</rssi></response>').generation == '2G');
+assert(!info.liveSignal('<response><mode>7</mode><rssi>-80dBm</rssi></response>'));
+assert(info.liveSignal('<response><mode>0</mode><rssi>-98dBm</rssi></response>').generation == '2G');
+assert(!info.liveSignal('<response><mode>0</mode><rssi></rssi></response>'));
+assert(!info.liveSignal('bad'));
 assert(reading.operator == 'Mobile' && reading.roaming === false && reading.connected === false);
 assert(reading.bytes == 3120805418 && !match(sprintf('%J', reading), /REDACTED/));
 const edge = info.parse(replace(status, /19/, '4'), signal, plmn, month);

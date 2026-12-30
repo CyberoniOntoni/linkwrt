@@ -13,6 +13,8 @@ import { access, mkdir, open, popen, readfile, stat, unlink, writefile } from 'f
 import { cursor } from 'uci';
 import { connect } from 'ubus';
 import * as lan from '/usr/libexec/milkflint/lan-names.uc';
+import { add_stations, ap_devices } from '/usr/libexec/milkflint/ap-devices.uc';
+import { bridge_ports, neighbours } from '/usr/libexec/milkflint/mesh-status.uc';
 import * as geo from '/usr/libexec/milkflint/geo.uc';
 import { query as own_log } from '/usr/libexec/milkflint/firewall-log.uc';
 
@@ -548,8 +550,34 @@ function read_clients(bus) {
 		if (m && substr(m[1], 0, 4) != 'fe80')
 			add(long_ip(m[1]), m[2]);
 	}
-	clients_cache = { at: now, by_ip };
+	clients_cache = { at: now, by_ip, by_mac, names };
 	return by_ip;
+}
+
+// the devices on this access point, with the counters of their Wi-Fi
+function read_stations(bus) {
+	const out = {}, bands = read_wifi_bands();
+	for (let obj in filter(bus?.list() ?? [], (name) => index(name, 'hostapd.') == 0)) {
+		const said = bus?.call(obj, 'get_clients', {});
+		add_stations(out, said, bands[substr(obj, 8)] ?? band_of(num(said?.freq)) ?? '5g');
+	}
+	return out;
+}
+
+function on_this_ap(now, was, seconds) {
+	const known = {}, found = lan.hosts();
+	for (let mac in [ ...keys(now), ...keys(found), ...keys(clients_cache?.by_mac ?? {}) ])
+		known[mac] ??= {
+			ip: clients_cache?.by_mac?.[mac]?.ip ?? found[mac]?.ips?.[0],
+			name: clients_cache?.names?.[mac]
+		};
+	let gateway = null;
+	for (let line in split(readfile('/proc/net/route') ?? '', '\n')) {
+		const f = split(line, '\t');
+		if (f[1] == '00000000' && f[7] == '00000000' && length(f[2]) == 8)
+			gateway ??= join('.', map([ 6, 4, 2, 0 ], (i) => hex(substr(f[2], i, 2))));
+	}
+	return ap_devices(now, was, seconds, bridge_ports(), neighbours()[gateway ?? ''], known);
 }
 
 function read_latency() {
@@ -671,6 +699,8 @@ function snapshot(req) {
 	const bus = connect();
 	const net = networks(bus);
 	const clients = read_clients(bus);
+	const ap = lan.is_ap();
+	const stations = ap ? read_stations(bus) : null;
 	bus?.disconnect();
 	const gsrc = geo_source();
 
@@ -710,6 +740,10 @@ function snapshot(req) {
 	const filtered = want.cc || want.asn || want.device || want.port;
 	const bytes_now = next.bytes, bytes_was = usable ? last.bytes : {}, speeds_now = next.speeds;
 	const track = fresh, per = dt;
+	if (fresh) {
+		next.stations = stations;
+		next.ap_devices = ap ? on_this_ap(stations, usable ? last.stations : null, usable ? dt : 0) : [];
+	}
 
 	// The busiest connections: only one that beats the slowest of them is kept.
 	let picked = [], floor = -1;
@@ -855,6 +889,11 @@ function snapshot(req) {
 			for (let n in [ 'flows', 'rxBytes', 'txBytes', 'downBps', 'upBps' ])
 				e[n] += d[n];
 	}
+	for (let d in next.ap_devices ?? []) {
+		// its own connections with this access point are part of what the Wi-Fi counted
+		const flows = homes[d.id]?.flows ?? 0;
+		homes[d.id] = { ...d, flows };
+	}
 	const ports_of = (proto) => slice(sort(filter(values(ports), (p) => p.proto == proto && p.port > 0), by_flows), 0, 10);
 
 	// the places of the busiest new addresses first; the others follow in the next calls
@@ -919,7 +958,7 @@ function snapshot(req) {
 		asns: map(top(asns, 10, by_speed), speeds),
 		tcpPorts: map(ports_of('tcp'), speeds),
 		udpPorts: map(ports_of('udp'), speeds),
-		devices: map(top(homes, 14, by_traffic), speeds),
+		devices: map(top(homes, ap ? 40 : 14, by_traffic), speeds),
 		flows: map(picked, (f) => {
 			const g = geo_cache[f.remote];
 			return {

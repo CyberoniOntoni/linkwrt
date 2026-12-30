@@ -5,6 +5,9 @@
 import { open, pipe, popen, readfile, readlink, realpath, rename } from 'fs';
 
 const FILE = '/tmp/milkflint-modem.json';
+// While the page looks for a better place: when it asked last, and the last signal.
+const WANTED = '/tmp/milkflint-modem-wanted.json';
+const LIVE = '/tmp/milkflint-modem-live.json';
 const LIMIT = 16384;
 const NETWORKS = {
 	'1': ['2G', 'GSM'], '2': ['2G', 'GPRS'], '3': ['2G', 'EDGE'], '4': ['2G', 'EDGE'],
@@ -37,15 +40,20 @@ function operatorName(name) {
 	return name;
 }
 
+export function liveSignal(signal, generation) {
+	generation ??= { '0': '2G', '1': '2G', '2': '3G', '7': '4G' }[field(signal, 'mode')];
+	const metric = generation == '2G' ? 'rssi' : generation == '3G' ? 'rscp' : 'rsrp';
+	const dbm = generation ? number(signal, metric, /^(-[1-9][0-9]{1,2})dBm$/s) : null;
+	const sinr = metric == 'rsrp' ? number(signal, 'sinr', /^(-?[0-9]{1,2})dB$/s) : null;
+	return dbm == null ? null : { generation, dbm, sinr };
+};
+
 export function parse(status, signal, plmn, month) {
 	const code = field(status, 'CurrentNetworkType');
 	const ex = field(status, 'CurrentNetworkTypeEx');
 	const radio = ex == '101' && (!code || code == '19') ? NETWORKS[19] :
 		ex == '19' || code == '20' ? ['5G', 'NR'] : NETWORKS[code];
 	const generation = radio?.[0];
-	const metric = generation == '2G' ? 'rssi' : generation == '3G' ? 'rscp' : 'rsrp';
-	const dbm = generation ? number(signal, metric, /^(-[1-9][0-9]{1,2})dBm$/s) : null;
-	const sinr = metric == 'rsrp' ? number(signal, 'sinr', /^(-?[0-9]{1,2})dB$/s) : null;
 	const name = field(plmn, 'FullName') ?? field(plmn, 'ShortName');
 	const operator = operatorName(name);
 	const down = number(month, 'CurrentMonthDownload', /^([0-9]{1,15})$/s);
@@ -57,7 +65,8 @@ export function parse(status, signal, plmn, month) {
 	const connected = state == '901' ? true : state == '902' ? false : null;
 	if (!radio && roaming == null && connected == null)
 		return null;
-	return { generation, network: radio?.[1], dbm, sinr, operator, roaming, bytes, connected };
+	const strength = generation ? liveSignal(signal, generation) : null;
+	return { generation, network: radio?.[1], dbm: strength?.dbm, sinr: strength?.sinr, operator, roaming, bytes, connected };
 };
 
 export function gateway(state, device) {
@@ -91,8 +100,8 @@ function hilink(device) {
 		trim(readfile(`${dev}/../idVendor`) ?? '') == '12d1';
 }
 
-export function fresh(cached, id, now) {
-	return id && cached?.id == id && cached.time <= now && now - cached.time < 60;
+export function fresh(cached, id, now, seconds) {
+	return id && cached?.id == id && cached.time <= now && now - cached.time < (seconds ?? 60);
 };
 
 export function mainDevice(routes) {
@@ -116,17 +125,40 @@ export function checkResult(check, id, now) {
 	return check?.id == id && age >= 0 && age <= 180 ? { age, ok: check.ok } : null;
 };
 
-function cache() {
-	try { return json(readfile(FILE, LIMIT) ?? '{}'); }
+function cache(file) {
+	try { return json(readfile(file, LIMIT) ?? '{}'); }
 	catch (e) { return {}; }
 }
 
-export function query(device) {
+function save(file, value) {
+	const data = sprintf('%J', value);
+	const out = open(file + '.new', 'w', 0o600);
+	const written = out?.write(data);
+	if (out?.close() && written == length(data))
+		rename(file + '.new', file);
+}
+
+export function sample(last, id, now) {
+	if (fresh(last, id, now, 3))
+		return { ...last.reading, time: last.time, age: now - last.time };
+};
+
+export function query(device, live) {
 	const id = identity(device);
 	if (!id)
 		return {};
-	const cached = cache();
 	const now = clock(true)[0];
+	if (live) {
+		if (!hilink(device))
+			return {};
+		save(WANTED, { id, time: now });
+		const reading = sample(cache(LIVE), id, now);
+		if (reading)
+			return { sample: reading };
+		system(`ucode -e 'import { run } from "/usr/libexec/milkflint/modem-info.uc"; run(ARGV[0], true);' ${device} </dev/null >/dev/null 2>&1 &`);
+		return {};
+	}
+	const cached = cache(FILE);
 	const age = now - cached?.time;
 	if (!fresh(cached.check, id, now) || (hilink(device) && (!fresh(cached, id, now) || age >= 15)))
 		system(`/usr/libexec/milkflint/limit 16 ucode -e 'import { run } from "/usr/libexec/milkflint/modem-info.uc"; run(ARGV[0]);' ${device} </dev/null >/dev/null 2>&1 &`);
@@ -161,8 +193,25 @@ export function collect(target, get) {
 	return { id: start.id, time: clock(true)[0], reading };
 };
 
-export function run(device) {
-	const lock = open(FILE + '.lock', 'w', 0o600);
+// Once a second, for as long as the page asks. The check of the internet goes on beside it.
+function watch(device, start, target) {
+	let cookie;
+	while (start?.gateway && fresh(cache(WANTED), start.id, clock(true)[0], 4)) {
+		cookie ??= session(request(device, start.gateway, 'webserver/SesTokInfo'));
+		const signal = cookie && request(device, start.gateway, 'device/signal', cookie);
+		const end = target();
+		if (end?.id != start.id || end.gateway != start.gateway)
+			return;
+		if (field(signal, 'mode'))
+			save(LIVE, { id: start.id, time: clock(true)[0], reading: liveSignal(signal) });
+		else
+			cookie = null;
+		sleep(1000);
+	}
+}
+
+export function run(device, follow) {
+	const lock = open((follow ? LIVE : FILE) + '.lock', 'w', 0o600);
 	if (!lock?.lock('xn'))
 		return;
 	const driver = readlink(`/sys/class/net/${device}/device/driver`) ?? '';
@@ -181,18 +230,16 @@ export function run(device) {
 		return { id, gateway: hilink(device) ? gateway(live, device) : null };
 	}
 	const start = target();
+	if (follow)
+		return watch(device, start, target);
 	if (start) {
-		const cached = cache();
+		const cached = cache(FILE);
 		const check = checkInternet(cached.check, start.id, clock(true)[0],
 			(ip) => system(`ping -4 -n -I ${device} -c 1 -s 0 -W 3 ${ip} >/dev/null 2>&1`) == 0);
 		if (target()?.id != start.id)
 			return;
 		const info = start.gateway && collect(target, (path, cookie, ip) => request(device, ip, path, cookie));
-		const data = sprintf('%J', { ...(info || cached), check });
-		const out = open(FILE + '.new', 'w', 0o600);
-		const written = out?.write(data);
-		if (out?.close() && written == length(data))
-			rename(FILE + '.new', FILE);
+		save(FILE, { ...(info || cached), check });
 	}
 	lock.close();
 };

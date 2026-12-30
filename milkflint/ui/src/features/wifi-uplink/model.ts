@@ -5,6 +5,15 @@
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
 import { backupChanges, isBackup, withoutBackup } from '../modem/model';
 import type { ScannedNetwork } from '../wifi-scan/api';
+import type { Reading } from '@/components/charts/place';
+import type { Station } from '@/lib/api/wireless';
+
+export function stationSignal(stations: Station[]): Reading | undefined {
+  const [sta] = stations;
+  const dbm = sta?.signal ?? sta?.signal_avg;
+  if (sta === undefined || sta.authorized === false || dbm === undefined || dbm >= 0) return undefined;
+  return { peer: sta.mac.toLowerCase(), dbm };
+}
 
 export const UPLINK = 'wwan';
 /** For a router where a modem has that name already. */

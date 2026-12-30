@@ -32,12 +32,22 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
   const real = await importOriginal<typeof Ubus>();
   return {
     ...real,
-    call: (object: string, method: string, params: Obj, schema: { parse: (v: unknown) => unknown }) => {
+    call: (
+      object: string,
+      method: string,
+      params: Obj,
+      schema: { parse: (v: unknown) => unknown },
+      options?: { signal?: AbortSignal },
+    ) => {
       const reply = (): unknown => {
         switch (`${object} ${method}`) {
           case 'milkflint.modem status':
             return router.status;
           case 'milkflint.modem signal':
+            if (params['live'] === true) {
+              router.controls.push('live');
+              return router.status['live'] ?? {};
+            }
             if (router.status['signal'] === false) throw new Error('No answer');
             return router.status['signal'] ?? {};
           case 'milkflint.modem iphone':
@@ -62,6 +72,8 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
             throw new real.UbusError(object, method, real.UbusStatus.methodNotFound);
         }
       };
+      if (params['live'] === true && router.status['live'] === 'hang')
+        return new Promise((_, reject) => options?.signal?.addEventListener('abort', reject));
       return Promise.resolve()
         .then(reply)
         .then((v) => schema.parse(v));
@@ -169,6 +181,34 @@ test('the mobile network, even when the modem has let its data session go idle',
   await expect.element(screen.getByText('The modem may be slow')).toBeVisible();
 });
 
+test('only a search asks for live readings, and it stays open without an answer', async () => {
+  router.configs['network'] = {
+    modem: { '.type': 'interface', '.name': 'modem', proto: 'dhcp', device: 'usb0', metric: '20' },
+  };
+  router.interfaces = [{ interface: 'modem', up: true, proto: 'dhcp' }];
+  router.status['signal'] = { age: 57, reading: { generation: '4G', dbm: -108 } };
+  router.status['live'] = { sample: { generation: '4G', dbm: -96, sinr: 11, time: 10, age: 0 } };
+  const screen = await card();
+  const find = screen.getByRole('button', { name: 'Find a better place' });
+  await expect.element(find).toBeVisible();
+  expect(router.controls).toEqual([]);
+  await find.click();
+  await expect.element(screen.getByText(/4G, SINR 11/)).toBeVisible();
+  await expect.element(screen.getByText('Good')).toBeVisible();
+  router.status['live'] = { sample: { generation: '3G', dbm: -97, time: 11, age: 0 } };
+  await expect.element(screen.getByText('Now on 3G. Look for a spot with 4G.')).toBeVisible();
+  await expect.element(screen.getByText('Fair')).toBeVisible();
+  router.status['live'] = {};
+  await expect.element(screen.getByText('Waiting for a signal.'), { timeout: 5000 }).toBeVisible();
+  // the reading of the card is over a minute old by now
+  router.status['live'] = 'hang';
+  await expect.element(screen.getByText(/Can’t reach the router/), { timeout: 6000 }).toBeVisible();
+  await screen.getByRole('button', { name: 'Stop' }).click();
+  const count = router.controls.length;
+  await new Promise((done) => setTimeout(done, 1100));
+  expect(router.controls).toHaveLength(count);
+});
+
 test('a reading expires even when the next call fails', async () => {
   router.configs['network'] = {
     modem: { '.type': 'interface', '.name': 'modem', proto: 'dhcp', device: 'usb0', metric: '20' },
@@ -230,6 +270,7 @@ for (const [signal, badge] of [
     router.status['signal'] = signal;
     const screen = await card();
     await expect.element(screen.getByText(badge)).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Find a better place' })).not.toBeInTheDocument();
   });
 }
 

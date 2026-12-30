@@ -10,6 +10,7 @@ import { FormSkeleton, LoadError } from '@/components/page-states';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useApply } from '@/hooks/use-apply';
 import { useWifi } from '@/lib/device';
 import { href, useSubPath } from '@/lib/router';
@@ -23,6 +24,7 @@ import { ImportDialog } from './import-dialog';
 import { forgetDevices } from './devices-api';
 import { DevicesList } from './devices-list';
 import { canClear, type DeviceCounts, deviceCounts, matches, placeLabel } from './model';
+import { connectionKind, connectionKinds, FIRST_SORT, type Sort, sortDevices, SORTS } from './order';
 import { useClients } from './use-clients';
 
 function DevicesAnswer({ counts }: { counts: DeviceCounts }): ReactElement {
@@ -72,6 +74,8 @@ export function ClientsPage(): ReactElement {
   const [editing, setEditing] = useState<string>();
   const [query, setQuery] = useState('');
   const [netFilter, setNetFilter] = useState<string>('all');
+  const [kind, setKind] = useState<string>();
+  const [sort, setSort] = useState<Sort>(FIRST_SORT);
 
   const networkTabs = useMemo(() => {
     const names = [
@@ -83,11 +87,20 @@ export function ClientsPage(): ReactElement {
   const activeFilter = netFilter === 'all' || networkTabs.includes(netFilter) ? netFilter : 'all';
   const shown = useMemo(
     () =>
-      (data?.devices ?? []).filter(
-        (d) => (activeFilter === 'all' || d.network === activeFilter) && matches(d, query, data?.vlanLabels),
+      sortDevices(
+        (data?.devices ?? []).filter(
+          (d) =>
+            (activeFilter === 'all' || d.network === activeFilter) &&
+            (kind === undefined || connectionKind(d) === kind) &&
+            matches(d, query, data?.vlanLabels),
+        ),
+        sort,
+        data?.vlanLabels,
       ),
-    [data, query, activeFilter],
+    [data, query, activeFilter, kind, sort],
   );
+  const kinds = useMemo(() => connectionKinds(data?.devices ?? [], kind), [data, kind]);
+  const all = query.trim() === '' && activeFilter === 'all' && kind === undefined;
   const counts = useMemo(() => (data === undefined ? undefined : deviceCounts(data.devices)), [data]);
   const online = shown.filter((d) => d.online);
   const offline = shown.filter((d) => !d.online);
@@ -171,9 +184,7 @@ export function ClientsPage(): ReactElement {
                   <h2 className="text-base font-semibold">
                     Devices{' '}
                     <span className="text-sm font-normal text-muted-foreground tabular">
-                      {query.trim() === '' && activeFilter === 'all'
-                        ? `· ${String(data.devices.length)}`
-                        : `· ${String(shown.length)} of ${String(data.devices.length)}`}
+                      {all ? `· ${String(data.devices.length)}` : `· ${String(shown.length)} of ${String(data.devices.length)}`}
                     </span>
                   </h2>
                   <ImportDialog
@@ -185,21 +196,62 @@ export function ClientsPage(): ReactElement {
                     onApply={(changes) => apply(changes)}
                   />
                 </div>
-                <div className="relative w-full sm:w-72">
-                  <SearchIcon
-                    className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <Input
-                    type="search"
-                    aria-label="Search devices"
-                    placeholder="Search name, IP or MAC"
-                    value={query}
-                    className="pl-9"
-                    onChange={(e) => {
-                      setQuery(e.target.value);
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  {kinds.length > 1 && (
+                    <Select
+                      value={kind ?? 'all'}
+                      onValueChange={(v) => {
+                        setKind(v === 'all' ? undefined : v);
+                      }}
+                    >
+                      <SelectTrigger className="min-w-0 flex-1 sm:w-44 sm:flex-none" aria-label="Filter by connection">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All connections</SelectItem>
+                        {kinds.map((k) => (
+                          <SelectItem key={k} value={k}>
+                            {k}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  {/* the column heads sort on a wide screen; the cards have none */}
+                  <Select
+                    value={SORTS.find((x) => x.sort.key === sort.key)?.label ?? ''}
+                    onValueChange={(v) => {
+                      const next = SORTS.find((x) => x.label === v);
+                      if (next !== undefined) setSort(next.sort);
                     }}
-                  />
+                  >
+                    <SelectTrigger className="min-w-0 flex-1 sm:w-44 sm:flex-none lg:hidden" aria-label="Sort by">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SORTS.map((x) => (
+                        <SelectItem key={x.label} value={x.label}>
+                          {x.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <div className="relative w-full sm:w-72">
+                    <SearchIcon
+                      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Input
+                      type="search"
+                      aria-label="Search devices"
+                      placeholder="Search name, IP or MAC"
+                      value={query}
+                      className="pl-9"
+                      onChange={(e) => {
+                        setQuery(e.target.value);
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
               {networkTabs.length > 1 && (
@@ -236,6 +288,8 @@ export function ClientsPage(): ReactElement {
                         devices={online}
                         vlanLabels={data.vlanLabels}
                         busy={state.phase === 'applying'}
+                        sort={sort}
+                        onSort={setSort}
                         onEdit={setEditing}
                       />
                     </section>
@@ -265,6 +319,8 @@ export function ClientsPage(): ReactElement {
                         devices={offline}
                         vlanLabels={data.vlanLabels}
                         busy={state.phase === 'applying'}
+                        sort={sort}
+                        onSort={setSort}
                         onEdit={setEditing}
                       />
                     </section>
@@ -272,7 +328,7 @@ export function ClientsPage(): ReactElement {
                 </>
               ) : (
                 <Card className="items-start gap-3 px-5 py-6 text-sm">
-                  {query.trim() === '' && activeFilter === 'all' ? (
+                  {all ? (
                     <>
                       <p className="text-muted-foreground">
                         No devices yet. They show up here when they {wifi && 'join the Wi-Fi or '}plug into a LAN port.
@@ -282,9 +338,11 @@ export function ClientsPage(): ReactElement {
                   ) : (
                     <>
                       <p className="text-muted-foreground">
-                        {query.trim() !== ''
-                          ? `No device matches “${query.trim()}”${activeFilter !== 'all' ? ` in ${placeLabel(activeFilter, data.vlanLabels)}` : ''}.`
-                          : `No device on ${placeLabel(activeFilter, data.vlanLabels)}.`}
+                        {kind !== undefined
+                          ? `No device on ${kind} matches.`
+                          : query.trim() !== ''
+                            ? `No device matches “${query.trim()}”${activeFilter !== 'all' ? ` in ${placeLabel(activeFilter, data.vlanLabels)}` : ''}.`
+                            : `No device on ${placeLabel(activeFilter, data.vlanLabels)}.`}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {query.trim() !== '' && (
@@ -296,6 +354,17 @@ export function ClientsPage(): ReactElement {
                             }}
                           >
                             <XIcon /> Clear the search
+                          </Button>
+                        )}
+                        {kind !== undefined && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setKind(undefined);
+                            }}
+                          >
+                            Show all connections
                           </Button>
                         )}
                         {activeFilter !== 'all' && (

@@ -6,6 +6,8 @@ export const servicesReply = z.object({
   services: z.array(z.record(z.string(), z.union([z.string(), z.boolean(), z.number(), z.array(z.string())]))),
   /** the program that tells the provider the address */
   installed: z.boolean().default(true),
+  /** by service: seconds since the last update that the provider took, and the address it has */
+  last: z.record(z.string(), z.object({ age: z.number().nullable(), address: z.string() })).default({}),
 });
 export type Loaded = z.output<typeof servicesReply>;
 export type Service = Loaded['services'][number];

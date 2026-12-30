@@ -350,3 +350,57 @@ test('without a selection, Copy shows the text as a page where a phone can selec
   expect(write).toHaveBeenCalledWith(text.textContent);
   await expect.element(page.getByRole('region', { name: 'Text of the terminal' })).not.toBeInTheDocument();
 });
+
+test('a finger holds a word, drags on for more, and moves the handles', async () => {
+  await page.viewport(390, 700);
+  await render(<TerminalPage />);
+  says(`alpha beta gamma delta\r\nsecond line here\r\n${PROMPT}`);
+  await shows('root@Milk');
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  const screen = document.querySelector<HTMLElement>('.xterm-screen');
+  if (screen === null) throw new Error('no screen');
+  const lines = document.querySelectorAll('.xterm-rows > div').length;
+  const box = screen.getBoundingClientRect();
+  const high = box.height / lines;
+  const span = document.querySelector('.xterm-rows > div > span');
+  const wide = (span?.getBoundingClientRect().width ?? 0) / (span?.textContent.length ?? 1);
+  const send = (on: Element, type: string, x: number, y: number): void => {
+    const one = new Touch({ identifier: 1, target: on, clientX: x, clientY: y });
+    const now = type === 'touchend' ? [] : [one];
+    on.dispatchEvent(new TouchEvent(type, { touches: now, changedTouches: [one], bubbles: true, cancelable: true }));
+  };
+  const column = (n: number): number => box.left + (n + 0.5) * wide;
+  const row = (n: number): number => box.top + (n + 0.5) * high;
+  const handle = (end: string): HTMLElement => {
+    const found = document.querySelector<HTMLElement>(`[data-handle=${end}]`);
+    if (found === null) throw new Error('no handle');
+    return found;
+  };
+  const copied = async (): Promise<unknown> => {
+    await page.getByRole('button', { name: /^Copy the selected text/ }).click();
+    return write.mock.lastCall?.[0];
+  };
+  expect(handle('start').hidden).toBe(true);
+
+  // hold "beta", and go on to "gamma"
+  send(screen, 'touchstart', column(7), row(0));
+  await expect.poll(() => handle('end').hidden, { timeout: 2000 }).toBe(false);
+  send(screen, 'touchmove', column(15), row(0));
+  send(screen, 'touchend', column(15), row(0));
+  // the last handle goes to the next line
+  const drop = handle('end').getBoundingClientRect();
+  const at = { x: drop.left + 8, y: drop.top + 8 };
+  send(handle('end'), 'touchstart', at.x, at.y);
+  send(handle('end'), 'touchmove', at.x - 10 * wide, at.y + high);
+  send(handle('end'), 'touchend', at.x - 10 * wide, at.y + high);
+  expect(await copied()).toBe('beta gamma delta\nsecond');
+  expect(handle('start').hidden).toBe(true);
+
+  // a finger that moves at once scrolls, and selects nothing
+  send(screen, 'touchstart', column(7), row(1));
+  send(screen, 'touchmove', column(7), row(1) + 40);
+  await new Promise((done) => setTimeout(done, 600));
+  send(screen, 'touchend', column(7), row(1) + 40);
+  await expect.element(page.getByRole('button', { name: 'Select text to copy' })).toBeVisible();
+  write.mockRestore();
+});

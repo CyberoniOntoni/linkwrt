@@ -22,6 +22,7 @@ import { cn, errorMessage } from '@/lib/utils';
 import { terminalTheme, terminalVars } from '@/theme/terminal';
 import { fontStack, savedFont, saveFont } from './font';
 import { glide } from './glide';
+import { touchSelect } from './touch-select';
 import { saveLimit, Shell, type ShellState } from './shell';
 
 const TEXT_SIZE = 'milkflint.terminal.text';
@@ -115,7 +116,7 @@ export function TerminalPage(): ReactElement {
   const [textSize, setTextSize] = useState(savedTextSize);
   const [font, setFont] = useState(savedFont);
   const [choosing, setChoosing] = useState(false);
-  /** The text as a normal page: a finger cannot select on the terminal's canvas. */
+  /** The text as a normal page, to select in it with the phone's own menu. */
   const [reading, setReading] = useState<string>();
   /** Counts the shells: a new number opens a new one. */
   const [round, setRound] = useState(0);
@@ -151,6 +152,7 @@ export function TerminalPage(): ReactElement {
     term.open(place);
     fit.fit();
     const stopGlide = calm ? undefined : glide(term);
+    const stopTouch = touchSelect(term);
     termRef.current = term;
     fitRef.current = fit;
 
@@ -231,6 +233,7 @@ export function TerminalPage(): ReactElement {
       clearTimeout(sizeTimer);
       shell.leave();
       stopGlide?.();
+      stopTouch();
       term.dispose();
       termRef.current = null;
     };

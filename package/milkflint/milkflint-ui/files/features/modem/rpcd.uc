@@ -100,9 +100,9 @@ until [ -e $0 ]; do echo $0 > bind; sleep 1; done`;
 return {
 	'milkflint.modem': {
 		signal: {
-			args: { device: '' },
+			args: { device: '', live: false },
 			call: function(req) {
-				return query(req.args.device);
+				return query(req.args.device, req.args.live == true);
 			}
 		},
 		status: {

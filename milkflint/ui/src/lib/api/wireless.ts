@@ -122,8 +122,10 @@ const station = z
   .loose();
 export type Station = z.output<typeof station>;
 
-export function getStations(device: string): Promise<Station[]> {
-  return call('iwinfo', 'assoclist', { device }, z.object({ results: z.array(station) })).then((r) => r.results);
+export function getStations(device: string, signal?: AbortSignal): Promise<Station[]> {
+  return call('iwinfo', 'assoclist', { device }, z.object({ results: z.array(station) }), signal && { signal }).then(
+    (r) => r.results,
+  );
 }
 
 /** The Wi-Fi generation a rate was sent at: 7, 6, 5, 4, or 0 for the older ones (a/b/g). */

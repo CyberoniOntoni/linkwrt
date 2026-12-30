@@ -1,5 +1,5 @@
 // Import many DHCP reservations at once from a GL.iNet or OpenWrt dhcp file.
-import { FolderOpenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
+import { DownloadIcon, FolderOpenIcon, TriangleAlertIcon, UploadIcon } from 'lucide-react';
 import { type ReactElement, useId, useRef, useState } from 'react';
 import { Note } from '@/components/note';
 import { Button } from '@/components/ui/button';
@@ -7,8 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Switch } from '@/components/ui/switch';
 import type { Change, Section } from '@/lib/api/uci';
 import { str } from '@/lib/api/uci';
+import { saveFile, today } from '@/lib/save-file';
 import type { Device } from './api';
-import { type ImportRow, importChanges, parseReservationText, planImport } from './import-reservations';
+import { exportReservations, type ImportRow, importChanges, parseReservationText, planImport } from './import-reservations';
 
 const LIMIT = 1_000_000;
 
@@ -54,6 +55,7 @@ export function ImportDialog({
   onApply: (changes: Change[]) => Promise<boolean>;
 }): ReactElement {
   const fileId = useId();
+  const saved = existingOf(devices);
   const picker = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string>();
   const [open, setOpen] = useState(false);
@@ -81,6 +83,15 @@ export function ImportDialog({
         }}
       >
         <UploadIcon /> Import reservations
+      </Button>
+      <Button
+        variant="outline"
+        disabled={!saved.some((r) => r.ip !== undefined && r.ip !== '')}
+        onClick={() => {
+          saveFile(`reservations-${today()}.json`, exportReservations(saved));
+        }}
+      >
+        <DownloadIcon /> Export reservations
       </Button>
       <Dialog
         open={open}
@@ -139,7 +150,7 @@ export function ImportDialog({
                       return;
                     }
                     setError(undefined);
-                    setRows(planImport(parsed.hosts, existingOf(devices), routerIp, prefix));
+                    setRows(planImport(parsed.hosts, saved, routerIp, prefix));
                   })
                   .catch(() => {
                     setRows(undefined);

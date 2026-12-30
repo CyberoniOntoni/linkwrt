@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cakeEffect } from '../src/features/sqm/advanced.ts';
-import { isIotNetwork } from '../src/features/wifi-guest/guest.ts';
+import { isIotNetwork, speakingAps } from '../src/features/wifi-guest/guest.ts';
 import {
   ADDRESSES,
   apSections,
@@ -671,4 +671,16 @@ test('isIotNetwork distinguishes smart-home and IoT labels from guest networks',
   assert.equal(isIotNetwork('Guests'), false);
   assert.equal(isIotNetwork('Guest network 2'), false);
   assert.equal(isIotNetwork(undefined), false);
+});
+
+test('a band that is off keeps its old settings, and does not speak for the network', () => {
+  const ap = (name: string, disabled: string, isolate: string) =>
+    section('wifi-iface', name, { mode: 'ap', network: ['guest'], disabled, isolate });
+  const off = ap('guest_radio0', '1', '0');
+  const five = ap('guest_radio1', '0', '1');
+  const six = ap('guest_radio2', '0', '1');
+  assert.deepEqual(speakingAps([off, five, six]), [five, six]);
+  // the whole network off: they all count
+  assert.deepEqual(speakingAps([off]), [off]);
+  assert.deepEqual(speakingAps([]), []);
 });

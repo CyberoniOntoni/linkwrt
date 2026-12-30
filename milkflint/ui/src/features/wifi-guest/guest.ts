@@ -94,6 +94,15 @@ export function guestApsByRadio(wireless: readonly Section[], id: GuestId): { al
   return { all, byRadio };
 }
 
+/**
+ * The access points that say how a network is set. A save leaves a band that is off as it was, so its
+ * old name, password and isolation count only while every band is off.
+ */
+export function speakingAps(aps: readonly Section[]): readonly Section[] {
+  const on = aps.filter((s) => !bool(s, 'disabled'));
+  return on.length > 0 ? on : aps;
+}
+
 /** The firewall sections a guest network's page made and keeps up, by section name. */
 export function guestFirewallSections(id: GuestId): string[] {
   return [id, `${id}_wan`, `${id}_dns`, `${id}_dhcp`];

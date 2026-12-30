@@ -18,6 +18,7 @@ import {
   isApIface,
   isGuestIface,
   isGuestNetwork,
+  speakingAps,
 } from './guest';
 import {
   type Access,
@@ -119,7 +120,8 @@ export async function loadGuest(): Promise<GuestData> {
       return limited && kbit > 0 ? String(kbit / 1000) : '';
     };
     const fresh: Creds = { ssid: 'Guest', encryption: 'sae-mixed', cipher: '', key: generateKey() };
-    const first = guestAps[0];
+    const speaking = speakingAps(guestAps);
+    const first = speaking[0];
     const shared = credsOf(first, fresh);
     // a band with no access point yet starts from the others' settings
     const own = Object.fromEntries(radios.map((r) => [r.name, credsOf(aps[r.name], shared)]));
@@ -151,10 +153,10 @@ export async function loadGuest(): Promise<GuestData> {
           bands: Object.fromEntries(
             radios.map((r) => [r.name, aps[r.name] !== undefined && (!enabled || !bool(aps[r.name], 'disabled'))]),
           ),
-          same: Object.values(aps).every((s) => sameCreds(credsOf(s, shared), shared)),
+          same: speaking.every((s) => sameCreds(credsOf(s, shared), shared)),
           shared,
           own,
-          isolate: first === undefined || bool(first, 'isolate'),
+          isolate: speaking.every((s) => bool(s, 'isolate')),
           ipaddr: addr?.ip ?? '',
           downMbit: mbit('upload'),
           upMbit: mbit('download'),
