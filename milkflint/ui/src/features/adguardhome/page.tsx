@@ -23,6 +23,7 @@ import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { MoreSettings } from '@/components/more-settings';
+import { WhichBlocker } from '@/components/which-blocker';
 import { PackageUpdatesCard } from '@/components/package-updates-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -791,6 +792,8 @@ export function AdGuardHomePage(): ReactElement {
             </a>
           </Problem>
         )}
+
+        {!ap && <WhichBlocker here="adguardhome" />}
 
         {/* what it's seeing: read once a minute, only while it's on and answering */}
         {s.configured === true && !ap && on && s.running === true && <InsightsCard />}

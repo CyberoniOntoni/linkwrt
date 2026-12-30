@@ -87,6 +87,12 @@ export function hosts() {
 	}
 };
 
+// the networks where no device spoke, and that had none the last time
+export function silent(others, spoke, before) {
+	const known = map(values(before ?? {}), (h) => h?.network);
+	return filter(keys(others), (ifname) => !spoke[ifname] && !(others[ifname] in known));
+};
+
 // The same, and it looks again when that is a while ago. A router that gives out the addresses has
 // all names: it looks only when another server gives them out, or a DNS server at home knows more.
 export function look(ap) {

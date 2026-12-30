@@ -6,6 +6,7 @@ import {
   removeUplinkChanges,
   savedUplink,
   securityFrom,
+  stationSignal,
   type UplinkConfigs,
   type UplinkDraft,
   uplinkChanges,
@@ -13,6 +14,54 @@ import {
 } from '../src/features/wifi-uplink/model.ts';
 import type { Change } from '../src/lib/api/uci.ts';
 import { applied, section } from './uci-fixture.ts';
+import { paths, toPoints } from '../src/components/charts/path.ts';
+import { place, type Place } from '../src/components/charts/place.ts';
+
+function readings(values: number[], state: Place = { history: [] }, peer = 'a'): Place {
+  return values.reduce((s, dbm) => place(s, { peer, dbm }), state);
+}
+
+test('a gap leaves two dots at their own times', () => {
+  const points = toPoints([25, undefined, 10], 50, 60);
+  assert.equal(paths(points, true).line, 'M96.61 50.00 L96.61 50.00 M100.00 80.00 L100.00 80.00');
+});
+
+test('a passing peak cannot win, and the last ten readings count', () => {
+  const walking = readings([-55, -56, -57, -58, -59, -60, -61, -62, -63, -64]);
+  assert.equal(walking.best, undefined);
+  assert.equal(walking.average, -59);
+  const stopped = readings(Array<number>(10).fill(-60), walking);
+  assert.equal(stopped.best, -60);
+  assert.equal(readings(Array<number>(10).fill(-62), stopped).result, 'close');
+  assert.equal(readings(Array<number>(10).fill(-63), stopped).result, 'weaker');
+  assert.equal(readings(Array<number>(10).fill(-59), stopped).best, -59);
+});
+
+test('a noisy signal gets an answer at a spot, and none on the way', () => {
+  const noise = [3, -2, 0, 4, -3, 2, -4, 1, 3, -2];
+  assert.equal(readings(noise.map((n) => n - 65)).result, 'best');
+  assert.equal(readings(noise.map((n, i) => n - 65 - i)).result, undefined);
+});
+
+test('a new peer or a gap starts ten fresh readings and keeps the best', () => {
+  const first = readings(Array<number>(10).fill(-60));
+  const moved = readings(Array<number>(9).fill(-70), first, 'b');
+  assert.equal(moved.average, undefined);
+  assert.equal(moved.best, -60);
+  const lost = place(moved, undefined);
+  assert.equal(lost.history.at(-1), undefined);
+  assert.equal(readings([-70], lost, 'b').average, undefined);
+  assert.equal(readings(Array<number>(10).fill(-70), lost, 'b').best, -60);
+});
+
+test('only a joined station supplies the signal', () => {
+  const peer = { mac: 'A', signal: -66, signal_avg: -70 };
+  assert.deepEqual(stationSignal([peer]), { peer: 'a', dbm: -66 });
+  assert.equal(stationSignal([{ mac: 'A', signal_avg: -70 }])?.dbm, -70);
+  assert.equal(stationSignal([{ ...peer, inactive: 60_000 }])?.dbm, -66); // beacons renew only the signal
+  assert.equal(stationSignal([{ ...peer, signal: 0 }]), undefined);
+  assert.equal(stationSignal([]), undefined);
+});
 
 const start = (): UplinkConfigs => ({
   wireless: [

@@ -7,6 +7,7 @@
 
 import { popen, readfile } from 'fs';
 import * as nl80211 from 'nl80211';
+import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 
 function number(v) {
 	if (type(v) == 'int' || type(v) == 'double')
@@ -118,7 +119,7 @@ function kernel_mesh() {
 }
 
 /** IPv4 address to MAC address, of the devices this router talked to. */
-function neighbours() {
+export function neighbours() {
 	const out = {};
 	for (let line in split(readfile('/proc/net/arp') ?? '', '\n')) {
 		const f = split(trim(line), /[ \t]+/);
@@ -127,9 +128,9 @@ function neighbours() {
 			out[f[0]] = lc(f[3]);
 	}
 	return out;
-}
+};
 
-/** The address each device got from this router and the name it gave itself, by MAC address. */
+/** The address and the name of each device that this router knows, by MAC address. */
 function lease_names() {
 	const out = {};
 	for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
@@ -137,6 +138,10 @@ function lease_names() {
 		if (length(f) >= 4)
 			out[lc(f[1])] = { ip: f[2], name: f[3] == '*' ? null : f[3] };
 	}
+	// an access point gives out no addresses: what it found on the network, as All Devices has it
+	const found = lan.look(lan.is_ap()), names = lan.short_names(found);
+	for (let mac, h in found)
+		out[mac] = { ip: out[mac]?.ip ?? h?.ips?.[0], name: out[mac]?.name ?? names[mac] };
 	return out;
 }
 
@@ -220,14 +225,14 @@ export function chart(seen) {
 };
 
 /** Behind which port of its LAN bridge this router learned an address: address to number. */
-function bridge_ports() {
+export function bridge_ports() {
 	const out = {}, fdb = readfile('/sys/class/net/br-lan/brforward') ?? '';
 	// struct __fdb_entry, 16 bytes: the address, the port, whether it is our own, the age, and the rest of the port
 	for (let i = 0; i + 16 <= length(fdb); i += 16)
 		if (!ord(fdb, i + 7))
 			out[sprintf('%02x:%02x:%02x:%02x:%02x:%02x', ord(fdb, i), ord(fdb, i + 1), ord(fdb, i + 2), ord(fdb, i + 3), ord(fdb, i + 4), ord(fdb, i + 5))] = ord(fdb, i + 6) + 256 * ord(fdb, i + 12);
 	return out;
-}
+};
 
 /** Everything the map of the Mesh page draws. */
 export function map_of(bus) {

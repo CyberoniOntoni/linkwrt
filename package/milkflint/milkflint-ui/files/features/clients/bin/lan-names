@@ -42,7 +42,9 @@ if (st?.up != true || own == null || dev == null)
 // a router has an address in each of its networks, and must not listen on the internet port
 const others = ap ? n.other_networks(dump, dev) : {};
 const ear = length(others) ? n.arp_socket(socket) : null;
-const heard = {}, network = {};
+const heard = {}, network = {}, spoke = {};
+// the second look, for a network where nobody said a word in the first one
+const patient = ARGV[0] == 'again';
 // at most this many, whatever a device there sends
 const MOST = 512;
 
@@ -64,6 +66,7 @@ function hear(ms) {
 			heard[who.mac] ??= {};
 			heard[who.mac][who.ip] = from.interface;
 			network[who.mac] = others[from.interface];
+			spoke[from.interface] = true;
 		}
 	}
 }
@@ -88,6 +91,8 @@ catch (e) {
 
 if (ear) {
 	hear(4000);
+	for (let i = 0; patient && i < 26 && length(n.silent(others, spoke, before)); i++)
+		hear(1000);
 	const asked = {};
 	const ask = (ifname, ip) => {
 		const part = `${ifname} ${join('.', slice(split(ip, '.'), 0, 3))}`;
@@ -177,3 +182,9 @@ for (let server in servers) {
 
 if (writefile(`${n.STATE}.tmp`, sprintf('%J', { hosts: n.merge(before, found, time(), network) })) != null)
 	rename(`${n.STATE}.tmp`, n.STATE);
+
+// after a power cut a quiet network is not known yet: the pages have the others already
+if (ear && !patient && length(n.silent(others, spoke, before))) {
+	lock.close();
+	system('/usr/libexec/milkflint/lan-names again </dev/null >/dev/null 2>&1 &');
+}

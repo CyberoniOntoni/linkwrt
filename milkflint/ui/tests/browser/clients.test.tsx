@@ -145,3 +145,40 @@ test('a wired device shows the speed of its link, and one on Wi-Fi both what it 
   await expect.poll(() => shown('Link 2.5 Gbit/s')).toBe(true);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
 });
+
+test('sorts by its columns, filters by connection, and Clear is not there for what the filter hides', async () => {
+  const wifi = (band: string, signal: number) =>
+    ({ band, ssid: 'Home', signal, snr: 40, rate: 1_200_000_000, connected: 60 }) as Device['wifi'];
+  devices = [
+    device('02:00:00:00:00:01', 'zebra', { online: true, ip: '192.168.1.3' }),
+    device('02:00:00:00:00:02', 'apple', { online: true, ip: '192.168.1.20', wifi: wifi('5 GHz', -70) }),
+    device('02:00:00:00:00:03', 'mango', { online: true, ip: '192.168.1.100', wifi: wifi('2.4 GHz', -40) }),
+    device('02:00:00:00:00:04', 'old-phone'),
+  ];
+  await page.viewport(1280, 800);
+  const screen = await render(
+    <TooltipProvider>
+      <ClientsPage />
+    </TooltipProvider>,
+  );
+  const online = screen.getByRole('region', { name: 'Online devices' });
+  const names = (): string => [...online.element().querySelectorAll('tbody tr a')].map((a) => a.textContent).join(' ');
+  await expect.element(online).toBeInTheDocument();
+  expect(names()).toBe('zebra apple mango');
+  await online.getByRole('button', { name: 'Name', exact: true }).click();
+  expect(names()).toBe('apple mango zebra');
+  await online.getByRole('button', { name: 'Name', exact: true }).click();
+  expect(names()).toBe('zebra mango apple');
+  await online.getByRole('button', { name: 'Signal' }).click();
+  expect(names()).toBe('mango apple zebra');
+  await expect.element(online.getByRole('columnheader', { name: 'Signal' })).toHaveAttribute('aria-sort', 'descending');
+  await screen.getByRole('combobox', { name: 'Filter by connection' }).click();
+  await page.getByRole('option', { name: '5 GHz' }).click();
+  await expect.poll(names).toBe('apple');
+  await expect.element(screen.getByText('· 1 of 4')).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: /^Clear/ })).not.toBeInTheDocument();
+  // a phone has no column heads: the same choices are in a menu
+  await page.viewport(375, 812);
+  await expect.element(screen.getByRole('combobox', { name: 'Sort by' })).toBeVisible();
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
+});

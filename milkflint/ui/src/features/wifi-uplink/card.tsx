@@ -5,6 +5,7 @@ import { InfoIcon, LoaderCircleIcon, LockIcon, SearchIcon, TriangleAlertIcon } f
 import { type ReactElement, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
+import { FindPlace } from '@/components/charts/find-place';
 import { SignalBars } from '@/components/charts/signal-bars';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
@@ -20,13 +21,14 @@ import { useApply } from '@/hooks/use-apply';
 import { usePoll } from '@/hooks/use-poll';
 import { inAnySubnet, internetLine, ipv4, localIpv4Subnets } from '@/lib/api/network';
 import type { Change } from '@/lib/api/uci';
+import { getStations } from '@/lib/api/wireless';
 import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { ensureMwan3Running } from '../modem/api';
 import { lineInUse } from '../modem/model';
 import { getScan, loadRadios, startScan } from '../wifi-scan/api';
 import { scanIfaces } from '../wifi-scan/model';
-import { bandLabel } from '../wifi-scan/spectrum';
+import { bandLabel, signalWord } from '../wifi-scan/spectrum';
 import { loadUplink, loadUplinkConfigs, type UplinkData, type UplinkRadio } from './api';
 import { WifiLogin } from './login';
 import {
@@ -35,6 +37,7 @@ import {
   needsKey,
   removeUplinkChanges,
   SECURITY,
+  stationSignal,
   type Security,
   type UplinkConfigs,
   type UplinkDraft,
@@ -123,6 +126,7 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
   const { data, refresh } = usePoll(loadUplink, 10_000);
   const [draft, setDraft] = useState<UplinkDraft>();
   const [removing, setRemoving] = useState(false);
+  const [search, setSearch] = useState<string>();
   const [refused, setRefused] = useState<string>();
   const close = useCallback(() => {
     setDraft(undefined);
@@ -152,6 +156,9 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
   if (data === undefined || data.radios.length === 0) return null;
   const { saved } = data;
   const live = stateOf(data);
+  const { ifname } = data;
+  const joined = saved?.enabled === true && ifname !== undefined && (data.link?.signal ?? 0) < 0;
+  const key = JSON.stringify([saved?.section, saved?.ssid, ifname]);
   const on = data.radios.some((r) => r.enabled);
 
   const open = (): void => {
@@ -174,12 +181,27 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
               <div className="min-w-0 flex-1 basis-60">
                 <span className="flex flex-wrap items-center gap-2 font-medium">
                   <span className="min-w-0 break-words">{saved.ssid}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {bandLabel(data.radios.find((r) => r.name === saved.radio)?.band ?? '')}
+                  </span>
                   {data.link?.signal !== undefined && <SignalBars dbm={data.link.signal} />}
                   {live.badge}
                 </span>
                 <span className="block text-sm text-muted-foreground">{live.detail}</span>
               </div>
               <div className="flex flex-wrap gap-2">
+                {joined && search !== key && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSearch(key);
+                    }}
+                  >
+                    Find a better place
+                  </Button>
+                )}
                 <Button type="button" size="sm" variant="outline" disabled={busy || applying} onClick={open}>
                   Change…
                 </Button>
@@ -198,6 +220,17 @@ export function WifiUplinkCard({ busy = false, onChanged }: { busy?: boolean; on
                 </Button>
               </div>
             </div>
+          )}
+          {saved?.enabled === true && ifname !== undefined && search === key && (
+            <FindPlace
+              read={async () => stationSignal(await getStations(ifname, AbortSignal.timeout(3000)))}
+              floor={-90}
+              describe={(dbm) => ({ word: signalWord(dbm), bars: <SignalBars dbm={dbm} /> })}
+              lost="Lost Wi-Fi. Move back toward the last spot."
+              onStop={() => {
+                setSearch(undefined);
+              }}
+            />
           )}
           {saved?.enabled === true && <WifiLogin />}
           {live?.clash !== undefined && (

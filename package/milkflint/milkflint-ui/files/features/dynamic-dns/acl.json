@@ -1,7 +1,7 @@
 {
 	"milkflint-dynamic-dns": {
 		"description": "LinkWRT Dynamic DNS settings, with provider credentials kept on the router",
-		"read": { "ubus": { "milkflint.dynamic_dns": [ "get" ] } },
+		"read": { "ubus": { "milkflint.dynamic_dns": [ "get", "log" ] } },
 		"write": { "uci": [ "ddns" ] }
 	}
 }

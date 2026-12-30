@@ -15,6 +15,7 @@ export interface UplinkData {
   saved: Uplink | undefined;
   radios: UplinkRadio[];
   interfaces: NetworkInterface[];
+  ifname: string | undefined;
   /** the live link, while it is joined */
   link: IwinfoInfo | undefined;
   service: Mwan3ServiceState;
@@ -51,5 +52,5 @@ export async function loadUplink(): Promise<UplinkData> {
   const ifname =
     saved === undefined ? undefined : status[saved.radio]?.interfaces?.find((i) => i.section === saved.section)?.ifname;
   const link = ifname === undefined ? undefined : await getIwinfo(ifname).catch(() => undefined);
-  return { configs, saved, radios, interfaces, link, service, policies };
+  return { configs, saved, radios, interfaces, ifname, link, service, policies };
 }

@@ -16,7 +16,7 @@ export function toPoints(values: readonly (number | undefined)[], max: number, s
 }
 
 /** Line and filled-area paths; gaps (undefined) break both. */
-export function paths(points: readonly (Point | undefined)[]): { line: string; area: string } {
+export function paths(points: readonly (Point | undefined)[], dots = false): { line: string; area: string } {
   const runs: Point[][] = [];
   let run: Point[] = [];
   for (const p of points) {
@@ -36,6 +36,10 @@ export function paths(points: readonly (Point | undefined)[]): { line: string; a
     const first = r[0];
     const last = r[r.length - 1];
     if (first === undefined || last === undefined) continue;
+    if (dots && r.length === 1) {
+      line += `M${fmt(first.x)} ${fmt(first.y)} L${fmt(first.x)} ${fmt(first.y)} `;
+      continue;
+    }
     // One sample: draw a full-width flat so the tile doesn't look like a sliver on the right edge.
     const pts =
       r.length === 1

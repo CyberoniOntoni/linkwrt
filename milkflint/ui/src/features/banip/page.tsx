@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { NeedsPackage } from '@/components/needs-package';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { PackageUpdatesCard } from '@/components/package-updates-card';
+import { WhichBlocker } from '@/components/which-blocker';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
@@ -213,6 +214,7 @@ export function BanipPage(): ReactElement {
         />
         {c.mode !== 'ap' && (
           <>
+            <WhichBlocker here="banip" />
             <Tabs label="banIP" prefix="banip" items={TABS} value={tab} onChange={setTab} className="mt-2" />
             {/* Protection and Your lists stay mounted, so unsaved edits survive a look at another tab; Activity polls, so only while it's shown */}
             <TabPanel prefix="banip" id="protection" value={tab}>

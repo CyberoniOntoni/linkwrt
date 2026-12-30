@@ -25,7 +25,7 @@ test('switching a network with a 64-digit hex key from WPA2 to WPA3 shows the er
 
 test('every password mode the pages offer takes 8 to 63 characters', () => {
   const modes = securityOptions.map((o) => o.value).filter((v) => v !== 'none');
-  assert.deepEqual(modes, ['sae-mixed', 'sae', 'psk2', 'psk-mixed']);
+  assert.deepEqual(modes, ['sae-mixed', 'sae-compat', 'sae', 'psk2', 'psk-mixed']);
   for (const mode of [...modes, ...sae, ...wpa2]) {
     assert.equal(keyError(mode, 'a'.repeat(8)), undefined, mode);
     assert.equal(keyError(mode, 'a'.repeat(63)), undefined, mode);

@@ -11,6 +11,7 @@ export function Sparkline({
   values,
   max,
   slots,
+  dots = false,
   color = 'var(--chart-1)',
   className,
   label,
@@ -20,6 +21,7 @@ export function Sparkline({
   values: readonly (number | undefined)[];
   max: number;
   slots: number;
+  dots?: boolean;
   color?: string | undefined;
   className?: string | undefined;
   label?: string | undefined;
@@ -29,7 +31,7 @@ export function Sparkline({
   timeOf?: ((slot: number) => number | undefined) | undefined;
 }): ReactElement {
   const id = useId();
-  const { line, area } = paths(toPoints(values, max, slots));
+  const { line, area } = paths(toPoints(values, max, slots), dots);
   const svg = (
     <svg
       viewBox="0 0 100 100"
@@ -44,7 +46,15 @@ export function Sparkline({
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#${id})`} />
-      <path d={line} fill="none" stroke={color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      <path
+        d={line}
+        fill="none"
+        stroke={color}
+        strokeWidth="1.6"
+        vectorEffect="non-scaling-stroke"
+        strokeLinejoin="round"
+        strokeLinecap={dots ? 'round' : undefined}
+      />
     </svg>
   );
   if (format === undefined) return svg;

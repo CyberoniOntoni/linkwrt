@@ -71,6 +71,20 @@ test('the search works while the menu is closed, with the button and with Ctrl+K
   await expect.element(page.getByRole('combobox', { name: 'Find a page' })).toHaveFocus();
 });
 
+test('the menu of a phone opens without the search in focus, so no keyboard covers it', async () => {
+  await page.viewport(375, 812);
+  await render(shell('DNS'));
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await expect.element(menu).toHaveFocus();
+  // the keyboard still walks through it, and Escape closes it
+  await userEvent.keyboard('{Tab}');
+  expect(menu.element().contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(menu).not.toBeInTheDocument();
+  await expect.element(page.getByRole('button', { name: 'Open menu' })).toHaveFocus();
+});
+
 test('one can skip the menu', async () => {
   await page.viewport(1280, 800);
   const screen = await render(shell('DNS'));

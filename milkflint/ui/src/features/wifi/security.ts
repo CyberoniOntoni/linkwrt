@@ -2,6 +2,11 @@
 // (OpenWrt's `encryption` values, before any '+cipher').
 export const securityOptions = [
   { value: 'sae-mixed', label: 'WPA2-PSK/WPA3-SAE', hint: 'WPA3 where devices support it, WPA2 for the rest. Recommended.' },
+  {
+    value: 'sae-compat',
+    label: 'WPA2-PSK/WPA3-SAE compatibility',
+    hint: 'For an old device that can’t join with the recommended one. It sees plain WPA2, and newer devices still get WPA3.',
+  },
   { value: 'sae', label: 'WPA3-SAE', hint: 'Most secure. Some older devices can’t join.' },
   { value: 'psk2', label: 'WPA2-PSK', hint: 'For devices that don’t have WPA3.' },
   { value: 'psk-mixed', label: 'WPA/WPA2-PSK', hint: 'Only for very old devices: WPA (TKIP) is long outdated.' },
@@ -31,7 +36,11 @@ export function securityOptionsFor(
   wpad?: Readonly<Record<string, boolean>>,
 ): readonly { value: string; label: string; hint: string }[] {
   return (band === '6g' ? security6g : securityOptions).filter(
-    (o) => !(o.value.startsWith('sae') && wpad?.['sae'] === false) && !(o.value === 'owe' && wpad?.['owe'] === false),
+    (o) =>
+      !(o.value.startsWith('sae') && wpad?.['sae'] === false) &&
+      // the first OpenWrt 25.12 does not know it, and would keep the network off the air
+      !(o.value === 'sae-compat' && wpad !== undefined && wpad['sae-compat'] !== true) &&
+      !(o.value === 'owe' && wpad?.['owe'] === false),
   );
 }
 

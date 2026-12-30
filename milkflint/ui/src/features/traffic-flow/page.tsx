@@ -328,9 +328,10 @@ export function TrafficFlowPage(): ReactElement {
       {accessPoint && (
         <Alert variant="info">
           <InfoIcon />
-          <AlertTitle>Only LinkWRT’s own connections</AlertTitle>
+          <AlertTitle>This is an access point</AlertTitle>
           <AlertDescription>
-            As an access point, LinkWRT passes your devices’ traffic straight to your main router. Look there to see what they do.
+            You see the devices on this access point, and how fast the ones on Wi-Fi are. What they connect to, your main router
+            knows: look there for it.
           </AlertDescription>
         </Alert>
       )}

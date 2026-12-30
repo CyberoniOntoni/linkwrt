@@ -1,5 +1,5 @@
 // The Addresses tab: IPv4 DHCP leases and IPv6 leases / SLAAC-seen addresses.
-import { InfoIcon, SearchIcon, XIcon } from 'lucide-react';
+import { DownloadIcon, InfoIcon, SearchIcon, XIcon } from 'lucide-react';
 import { type ReactElement, useMemo, useState } from 'react';
 import { Note } from '@/components/note';
 import { FormSkeleton, LoadError } from '@/components/page-states';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { usePoll } from '@/hooks/use-poll';
 import { formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
+import { saveFile, today } from '@/lib/save-file';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { HeadRow } from '../firewall/table-parts';
 import { loadLanLeases, type LanLease } from './api';
@@ -68,21 +69,33 @@ export function LanLeases(): ReactElement {
             {query.trim() === '' ? `· ${String(data.length)}` : `· ${String(shown.length)} of ${String(data.length)}`}
           </span>
         </h2>
-        <div className="relative w-full sm:w-72">
-          <SearchIcon
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            aria-label="Search leases"
-            placeholder="Search name, IP or MAC"
-            value={query}
-            className="pl-9"
-            onChange={(e) => {
-              setQuery(e.target.value);
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <Button
+            variant="outline"
+            disabled={data.length === 0}
+            onClick={() => {
+              const rows = data.map(({ name, address, mac, expires }) => ({ name, address, mac, expires }));
+              saveFile(`leases-${today()}.json`, `${JSON.stringify(rows, null, 2)}\n`);
             }}
-          />
+          >
+            <DownloadIcon /> Export
+          </Button>
+          <div className="relative w-full sm:w-72">
+            <SearchIcon
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              type="search"
+              aria-label="Search leases"
+              placeholder="Search name, IP or MAC"
+              value={query}
+              className="pl-9"
+              onChange={(e) => {
+                setQuery(e.target.value);
+              }}
+            />
+          </div>
         </div>
       </div>
       {shown.length === 0 ? (

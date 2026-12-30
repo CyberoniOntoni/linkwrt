@@ -20,6 +20,7 @@ import { PageHeader } from '@/components/layout/page-header';
 import { Answer, AnswerCell, ChoiceCards, Figure, GoLink } from '@/components/page-kit';
 import { FormSkeleton, LoadError } from '@/components/page-states';
 import { SaveBar } from '@/components/save-bar';
+import { WhichBlocker } from '@/components/which-blocker';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -343,6 +344,7 @@ export function ContentFilteringPage(): ReactElement {
                     : `${String(data.statsToday.queries)} DNS lookups checked`}
                 </AnswerCell>
               </Answer>
+              <WhichBlocker here="content-filtering" />
 
               {(!data.ready.installed || !data.ready.enabled) && (
                 <Alert variant="warning">

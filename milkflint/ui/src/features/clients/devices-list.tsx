@@ -1,7 +1,7 @@
 // The devices as a table on a wide screen and a card each on a phone, with
 // the same facts and the same action: a click on a row (or its edit button)
 // opens the device's side sheet; on a phone, its edit button.
-import { CableIcon, MonitorSmartphoneIcon, PinIcon, SquarePenIcon, WifiIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpIcon, CableIcon, MonitorSmartphoneIcon, PinIcon, SquarePenIcon, WifiIcon } from 'lucide-react';
 import type { MouseEvent, ReactElement } from 'react';
 import { SignalReading } from '@/components/charts/signal-bars';
 import { Badge } from '@/components/ui/badge';
@@ -10,20 +10,81 @@ import { formatBitrate, formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { rowClick } from '../firewall/forms';
-import { HeadRow, RowButton } from '../firewall/table-parts';
+import { RowButton } from '../firewall/table-parts';
 import type { Device } from './api';
 import { DEVICE_ICONS } from './icons';
 import { connectionText, deviceLabel, reservedIp } from './model';
+import { nextSort, type Sort, type SortKey } from './order';
 import { displaySpeed } from './speed';
 
-const columns = [
-  { label: 'Device', className: 'pl-5' },
-  { label: 'Connection' },
-  { label: 'Signal' },
-  { label: 'Speed', className: 'text-right' },
-  { label: 'Connected', className: 'text-right' },
-  { label: 'Edit', className: 'w-14 pr-4', hidden: true },
-] as const;
+const SORT_HEADS: readonly { label: string; sortKey: SortKey; right?: boolean }[] = [
+  { label: 'Connection', sortKey: 'connection' },
+  { label: 'Signal', sortKey: 'signal' },
+  { label: 'Speed', sortKey: 'speed', right: true },
+  { label: 'Connected', sortKey: 'connected', right: true },
+];
+
+function SortButton({
+  label,
+  sortKey,
+  sort,
+  onSort,
+}: {
+  label: string;
+  sortKey: SortKey;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
+}): ReactElement {
+  const active = sort.key === sortKey;
+  const Arrow = sort.desc ? ArrowDownIcon : ArrowUpIcon;
+  return (
+    <button
+      type="button"
+      title={`Sort by ${label === 'IP address' ? label : label.toLowerCase()}`}
+      onClick={() => {
+        onSort(nextSort(sort, sortKey));
+      }}
+      className={cn(
+        'inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-sm hover:text-foreground',
+        active && 'text-foreground',
+      )}
+    >
+      {label}
+      {active && <Arrow className="size-3" aria-hidden="true" />}
+    </button>
+  );
+}
+
+const ariaSort = (sort: Sort, ...keys: SortKey[]): 'ascending' | 'descending' | undefined =>
+  !keys.includes(sort.key) ? undefined : sort.desc ? 'descending' : 'ascending';
+
+/** The column heads; the first column holds the name and the address, so it has a button for each. */
+function SortRow({ sort, onSort }: { sort: Sort; onSort: (sort: Sort) => void }): ReactElement {
+  const head = 'h-9 px-3 font-medium whitespace-nowrap';
+  return (
+    <tr className="text-left text-xs text-muted-foreground">
+      <th scope="col" className={cn(head, 'pl-5')} aria-sort={ariaSort(sort, 'name', 'address')}>
+        <span className="inline-flex items-center gap-4">
+          <SortButton label="Name" sortKey="name" sort={sort} onSort={onSort} />
+          <SortButton label="IP address" sortKey="address" sort={sort} onSort={onSort} />
+        </span>
+      </th>
+      {SORT_HEADS.map((h) => (
+        <th
+          key={h.sortKey}
+          scope="col"
+          className={cn(head, h.right === true && 'text-right')}
+          aria-sort={ariaSort(sort, h.sortKey)}
+        >
+          <SortButton label={h.label} sortKey={h.sortKey} sort={sort} onSort={onSort} />
+        </th>
+      ))}
+      <th scope="col" className={cn(head, 'w-14 pr-4')}>
+        <span className="sr-only">Edit</span>
+      </th>
+    </tr>
+  );
+}
 
 function KindIcon({ d }: { d: Device }): ReactElement {
   const picked = d.icon === undefined ? undefined : DEVICE_ICONS[d.icon];
@@ -102,11 +163,15 @@ export function DevicesList({
   devices,
   vlanLabels,
   busy,
+  sort,
+  onSort,
   onEdit,
 }: {
   devices: readonly Device[];
   vlanLabels?: Readonly<Record<string, string>> | undefined;
   busy: boolean;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
   onEdit: (mac: string) => void;
 }): ReactElement {
   const edit = (d: Device): ReactElement => (
@@ -129,7 +194,7 @@ export function DevicesList({
       <div className="hidden lg:block">
         <table className="w-full border-collapse text-sm">
           <thead className="border-b">
-            <HeadRow columns={columns} />
+            <SortRow sort={sort} onSort={onSort} />
           </thead>
           <tbody>
             {devices.map((d) => (

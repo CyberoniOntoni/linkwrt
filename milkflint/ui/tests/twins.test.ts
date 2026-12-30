@@ -24,6 +24,7 @@ test('a tri-band router: 2.4 GHz, 5 GHz (1) and 5 GHz (2)', () => {
 test('no WPA3 is offered where the Wi-Fi program has none', () => {
   const values = (band: string, wpad?: Record<string, boolean>): string[] => securityOptionsFor(band, wpad).map((o) => o.value);
   assert.deepEqual(values('5g', { sae: false, owe: false }), ['psk2', 'psk-mixed', 'none']);
-  assert.deepEqual(values('5g', { sae: true }), values('5g'));
+  assert.deepEqual(values('5g', { sae: true, 'sae-compat': true }), values('5g'));
+  assert.ok(!values('5g', { sae: true, 'sae-compat': false }).includes('sae-compat'));
   assert.deepEqual(values('6g', { sae: true, owe: false }), ['sae']);
 });

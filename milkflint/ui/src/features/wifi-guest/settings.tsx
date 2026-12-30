@@ -16,7 +16,8 @@ import { cn } from '@/lib/utils';
 import { explain } from '@/components/explain';
 import { SECURITY_PLAIN } from '../wifi/model';
 import { MoreSettings } from '@/components/more-settings';
-import { needsPassword, securityOptions } from '../wifi/security';
+import { needsPassword, securityOptionsFor } from '../wifi/security';
+import { useDevice } from '@/lib/device';
 import { KindChoice } from './kind';
 import {
   apSections,
@@ -120,6 +121,8 @@ function CredsFields({
   };
   const ssidError = errors[`${at}-ssid`];
   const keyError = errors[`${at}-key`];
+  // no 6 GHz list here: one set of these can be for every band
+  const securityOptions = securityOptionsFor('5g', useDevice()?.wpad);
   const security = securityOptions.find((o) => o.value === creds.encryption);
   return (
     <>
@@ -449,7 +452,7 @@ export function NetworkSettings({
             id={`${id}-isolate`}
             label="Keep devices apart"
             {...explain(
-              'Devices on it can’t reach each other, on any band. They never reach yours. Turn this off only when printers or cast devices on this network must talk to the others.',
+              'Devices on it can’t reach each other, on any band. This is also called client isolation. They never reach yours. Turn this off only when printers or cast devices on this network must talk to the others.',
               [...options(aps, 'isolate'), ...options(aps, 'bridge_isolate')],
             )}
           >

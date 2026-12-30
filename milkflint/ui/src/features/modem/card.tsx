@@ -4,6 +4,7 @@ import { InfoIcon, LoaderCircleIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
+import { FindPlace } from '@/components/charts/find-place';
 import { SignalBars } from '@/components/charts/signal-bars';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
@@ -24,7 +25,7 @@ import type { Change } from '@/lib/api/uci';
 import { formatBytes } from '@/lib/format';
 import { errorMessage } from '@/lib/utils';
 import { ago } from '../wifi-scan/model';
-import type { Signal } from './api';
+import { liveSignal, type Signal } from './api';
 import {
   ensureMwan3Running,
   loadConfigs,
@@ -127,11 +128,13 @@ function useSignal(device: string) {
   };
 }
 
-function MobileNetwork({ reading }: { reading: NonNullable<Signal['reading']> }): ReactElement {
+/** What the four bars show for each word. */
+const BARS = { Strong: -55, Good: -60, Fair: -70, Weak: -78 };
+
+function MobileNetwork({ reading, onFind }: { reading: NonNullable<Signal['reading']>; onFind: () => void }): ReactElement {
   const { generation, network, dbm, sinr, operator, roaming, bytes, connected } = reading;
   const quality = typeof generation === 'string' ? signalQuality(generation, dbm) : undefined;
   const tip = signalTip(generation, quality);
-  const bars = { Strong: -55, Good: -60, Fair: -70, Weak: -78 };
   return (
     <li className="flex flex-col gap-4 py-4">
       <dl className="grid grid-cols-2 items-start gap-x-4 gap-y-3 md:grid-cols-4">
@@ -143,7 +146,7 @@ function MobileNetwork({ reading }: { reading: NonNullable<Signal['reading']> })
         )}
         {quality !== undefined && typeof dbm === 'number' && (
           <Reading label="Signal" note={`−${String(-dbm)} dBm${typeof sinr !== 'number' ? '' : `, SINR ${String(sinr)}`}`}>
-            <SignalBars dbm={bars[quality]} />
+            <SignalBars dbm={BARS[quality]} />
             {quality}
           </Reading>
         )}
@@ -164,6 +167,11 @@ function MobileNetwork({ reading }: { reading: NonNullable<Signal['reading']> })
         <Note tone="warning" icon={<TriangleAlertIcon />} title="The modem may be slow">
           {tip}
         </Note>
+      )}
+      {quality !== undefined && generation !== '5G' && (
+        <Button type="button" size="sm" variant="outline" className="self-start" onClick={onFind}>
+          Find a better place
+        </Button>
       )}
     </li>
   );
@@ -221,6 +229,7 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
   const [removing, setRemoving] = useState(false);
   const [askRestart, setAskRestart] = useState(false);
   const [restarting, setRestarting] = useState(false);
+  const [finding, setFinding] = useState<string>();
   const [refused, setRefused] = useState<string>();
   const close = useCallback(() => {
     setDraft(undefined);
@@ -332,7 +341,31 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                       )}
                     </Row>
                   )}
-                  {signal?.reading !== undefined && <MobileNetwork reading={signal.reading} />}
+                  {current !== undefined && finding === current.netdev ? (
+                    <li className="py-4">
+                      <FindPlace
+                        read={() => liveSignal(current.netdev)}
+                        floor={-130}
+                        describe={(dbm, generation = '4G') => {
+                          const word = signalQuality(generation, dbm) ?? 'Weak';
+                          return { word, bars: <SignalBars dbm={BARS[word]} /> };
+                        }}
+                        lost="Waiting for a signal."
+                        onStop={() => {
+                          setFinding(undefined);
+                        }}
+                      />
+                    </li>
+                  ) : (
+                    signal?.reading !== undefined && (
+                      <MobileNetwork
+                        reading={signal.reading}
+                        onFind={() => {
+                          setFinding(current?.netdev);
+                        }}
+                      />
+                    )
+                  )}
                   {others.map((d) => {
                     const user = usedBy(data.configs.network, d);
                     return (

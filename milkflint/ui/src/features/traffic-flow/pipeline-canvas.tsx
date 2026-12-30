@@ -4,6 +4,7 @@ import { formatBitrate, formatBytes } from '@/lib/format';
 import type { TrafficSnapshot } from './api';
 import { FRAME_MS, paintLayer } from './layer';
 import { readTrafficPalette, type TrafficPalette, withAlpha } from './palette';
+import { pickDevices } from './pick-devices';
 
 interface PipelineCanvasProps {
   snapshot: TrafficSnapshot;
@@ -242,7 +243,9 @@ export function PipelineCanvas({ snapshot, router, paused, selected, onSelect }:
       const activeBands = bandOrder.filter((b) => bandDevices.has(b));
       const bandsToDraw = activeBands.length > 0 ? activeBands : ['5g', 'lan'];
       // the busiest, in the order of the bands: so their lines do not cross
-      const shownDevices = s.devices.slice(0, 7).sort((a, b) => bandOrder.indexOf(bandOf(a)) - bandOrder.indexOf(bandOf(b)));
+      const shownDevices = pickDevices(s.devices, bandOf, 7).sort(
+        (a, b) => bandOrder.indexOf(bandOf(a)) - bandOrder.indexOf(bandOf(b)),
+      );
 
       // 1. Internet and router: download above, upload below
       const share = (mbps: number, limit: number, normal: number): number =>

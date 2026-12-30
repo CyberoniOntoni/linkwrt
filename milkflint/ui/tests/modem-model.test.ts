@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { place, type Place } from '../src/components/charts/place.ts';
 import type { ModemDevice } from '../src/features/modem/api.ts';
 import {
   draftFor,
@@ -19,6 +20,39 @@ import {
 } from '../src/features/modem/model.ts';
 import type { Section } from '../src/lib/api/uci.ts';
 import { applied, section } from './uci-fixture.ts';
+
+test('a cached signal counts once and expires from its own time', () => {
+  const reading = { peer: '4G', dbm: -89, time: 0, age: 0 };
+  const first = place({ history: [] }, reading, 0);
+  const again = place(first, { ...reading, age: 2 }, 2);
+  assert.equal(again.count, 1);
+  assert.equal(again.left, 8);
+  assert.deepEqual(again.history, [-89, undefined, undefined]);
+  assert.equal(place(again, undefined, 3).reading, undefined);
+  const slow = Array.from({ length: 9 }, (_, i) => 2 * i).reduce((s, time) => place(s, { ...reading, time }, time), first);
+  assert.equal(slow.best, undefined);
+  assert.equal(slow.average, undefined);
+});
+
+test('answers that take longer than a second still find the best spot', () => {
+  const times = Array.from({ length: 14 }, (_, i) => 1.15 * i);
+  const spot = times.reduce<Place>((s, time) => place(s, { peer: '4G', dbm: -89, time, age: 0 }, time), { history: [] });
+  assert.equal(spot.result, 'best');
+  assert.equal(spot.average, -89);
+});
+
+test('only 4G picks the best spot, and a return to it starts ten new readings', () => {
+  const stay = (view: Place, generation: string, readings: number[]): Place =>
+    readings.reduce((v, dbm) => place(v, { peer: generation, generation, dbm }), view);
+  const lte = stay({ history: [] }, '4G', [-101, -99, -103, -97, -100, -100, -96, -104, -99, -101]);
+  assert.equal(lte.best, -100);
+  const umts = stay(lte, '3G', Array<number>(10).fill(-70));
+  assert.equal(umts.result, undefined);
+  assert.equal(umts.best, -100);
+  assert.equal(umts.history.at(-1), undefined);
+  assert.equal(stay(umts, '4G', [-108]).average, undefined);
+  assert.equal(stay(umts, '4G', Array<number>(10).fill(-108)).result, 'weaker');
+});
 
 test('the signal depends on the generation, and only a weak signal or 2G needs a tip', () => {
   assert.equal(signalQuality('4G', -96), 'Good');
