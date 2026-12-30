@@ -54,7 +54,16 @@ import { type GuestId, isGuestNetwork } from '../wifi-guest/guest';
 import { dnsAnswer, moreSummary, outsideNote } from './answer';
 import { getDnsStatus } from './api';
 import { CacheCard } from './cache-card';
-import { homeDhcp, LAN_SERVER_RULE, loops, readDeviceDns, routerFirst, splitAddresses, usesOwnDns } from './device-dns';
+import {
+  homeDhcp,
+  LAN_SERVER_RULE,
+  loops,
+  readDeviceDns,
+  routerAddress,
+  routerFirst,
+  splitAddresses,
+  usesOwnDns,
+} from './device-dns';
 import {
   INTERCEPT,
   type InterceptZone,
@@ -170,7 +179,7 @@ async function loadDns(): Promise<DnsData> {
   ]);
   const lanDhcp = homeDhcp(dhcp);
   const lan = network.find((s) => s['.name'] === 'lan');
-  const ipaddr = str(lan, 'ipaddr');
+  const ipaddr = list(lan, 'ipaddr')[0];
   const dnsmasq = dhcp.find((s) => s['.type'] === 'dnsmasq');
   const rf = milkflint.find((s) => s['.name'] === 'dns');
   const mode = str(rf, 'mode');
@@ -189,7 +198,7 @@ async function loadDns(): Promise<DnsData> {
     if (s['.type'] !== 'zone' || zone === 'lan' || !isInterceptZone(zone)) return [];
     const pool = dhcp.find((d) => d['.type'] === 'dhcp' && str(d, 'interface') === zone);
     const iface = network.find((n) => n['.name'] === zone);
-    return usesOwnDns(pool, str(iface, 'ipaddr')?.split('/')[0]) ? [zone] : [];
+    return usesOwnDns(pool, routerAddress(iface)) ? [zone] : [];
   });
   const zones: InterceptZone[] = [
     'lan',

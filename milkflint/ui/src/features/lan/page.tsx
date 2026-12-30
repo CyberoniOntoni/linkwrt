@@ -16,7 +16,7 @@ import { TabPanel, Tabs } from '@/components/ui/tabs';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { prefixLength } from '@/lib/api/network';
-import { bool, getConfig, str } from '@/lib/api/uci';
+import { bool, getConfig, list, str } from '@/lib/api/uci';
 import { LOCALE } from '@/lib/locale';
 import { href } from '@/lib/router';
 import { routerUrl } from '@/lib/router-url';
@@ -45,7 +45,8 @@ async function loadLan(): Promise<LanForm> {
   const [network, dhcp] = await Promise.all([getConfig('network'), getConfig('dhcp')]);
   const lan = network.find((s) => s['.name'] === 'lan');
   const pool = dhcp.find((s) => s['.type'] === 'dhcp' && str(s, 'interface') === 'lan');
-  const raw = str(lan, 'ipaddr') ?? '192.168.1.1';
+  // OpenWrt 25.12 writes a list: its first address is the router’s
+  const raw = list(lan, 'ipaddr')[0] ?? '192.168.1.1';
   const [ip, cidr] = raw.split('/');
   return {
     ipaddr: ip ?? '192.168.1.1',
@@ -55,6 +56,7 @@ async function loadLan(): Promise<LanForm> {
     limit: str(pool, 'limit') ?? '150',
     leasetime: str(pool, 'leasetime') ?? '12h',
     cidrStyle: cidr !== undefined,
+    addresses: Array.isArray(lan?.['ipaddr']) ? list(lan, 'ipaddr') : undefined,
   };
 }
 

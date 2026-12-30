@@ -56,4 +56,4 @@ done
 mount -t vfat /dev/sda1 /mnt 2>/dev/null # Here the kernel loads vfat for this, which must fail.
 new_disk vfat
 expect "vfat: names with accents are UTF-8" yes "$(grep -q '^/dev/sda1 .*utf8' /proc/mounts && echo yes)" "$(grep '^/dev/sda1 ' /proc/mounts)"
-expect "vfat: also when OpenWrt mounts the disk" utf8 "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.options")"
+expect "vfat: also when OpenWrt mounts the disk" utf8,fmask=0022,dmask=0022 "$(uci -q get "fstab.mf_usb_${disk#/mnt/usb-}.options")"

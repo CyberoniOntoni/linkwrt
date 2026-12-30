@@ -32,6 +32,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
+import { usePoll } from '@/hooks/use-poll';
+import { getInterfaces, ipv4, standIn } from '@/lib/api/network';
 import { href } from '@/lib/router';
 import { refreshRouterMode, type RouterMode } from '@/lib/router-mode';
 import { routerUrl } from '@/lib/router-url';
@@ -60,6 +62,7 @@ const RECENT_S = 15 * 60;
 /** How LinkWRT runs now, and whether that's working: the page's answer. */
 function ModeAnswer({ status }: { status: ModeStatus }): ReactElement {
   const now = status.lan_now;
+  const { data: interfaces = [] } = usePoll(getInterfaces, 5000);
   if (status.mode === 'ap') {
     const up = now?.up === true;
     return (
@@ -88,7 +91,15 @@ function ModeAnswer({ status }: { status: ModeStatus }): ReactElement {
       </Answer>
     );
   }
-  const wan = status.uplink;
+  const other = standIn(interfaces);
+  const wan =
+    other === undefined
+      ? status.uplink
+      : {
+          up: true,
+          ipaddr: ipv4(other.line),
+          gateway: other.line.route?.find((r) => r.target === '0.0.0.0')?.nexthop,
+        };
   const lanAddress = now?.ipaddr ?? status.lan.ipaddr;
   return (
     <Answer columns={3}>
@@ -96,7 +107,7 @@ function ModeAnswer({ status }: { status: ModeStatus }): ReactElement {
         LinkWRT connects to the internet and runs your network.
       </AnswerCell>
       <AnswerCell
-        title="Internet (WAN port)"
+        title={other === undefined ? 'Internet (WAN port)' : `Internet (through ${other.name})`}
         value={wan?.up === true ? <Badge variant="success">Connected</Badge> : <Badge variant="destructive">Not connected</Badge>}
         action={<GoLink href={href('internet')}>Internet</GoLink>}
       >

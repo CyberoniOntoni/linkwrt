@@ -3,7 +3,7 @@ Subject: [PATCH] net: ifb: hand ingress-redirected packets back from the qdisc d
 With direct_xmit, CAKE hands shaped ingress packets back from dequeue
 instead of a tasklet. MilkFlint defaults direct_xmit on.
 
-Based on pesa1234 999-717, itself based on MilkFlint/OddBlueDog 722.
+Based on pesa1234 999-717, itself based on an earlier patch (722).
 ---
 --- a/drivers/net/ifb.c
 +++ b/drivers/net/ifb.c

@@ -8,7 +8,9 @@ import {
   homeDhcp,
   loops,
   readDeviceDns,
+  routerAddress,
   routerFirst,
+  usesOwnDns,
   validateDeviceDns,
 } from '../src/features/dns/device-dns.ts';
 import type { Section } from '../src/lib/api/uci.ts';
@@ -21,6 +23,14 @@ const lan = (values: Record<string, string | string[]> = {}): Section => ({
 });
 const own = (ipv4: string, ipv6 = ''): DeviceDns => ({ own: true, ipv4, ipv6 });
 const router: DeviceDns = { own: false, ipv4: '', ipv6: '' };
+
+test('DNS uses the first address of each network for the router and the DHCP servers', () => {
+  const address = routerAddress({ '.type': 'interface', '.name': 'lan', ipaddr: ['10.0.5.1/24', '10.99.20.1/24'] });
+  assert.equal(address, '10.0.5.1');
+  assert.equal(routerFirst(readDeviceDns(lan({ dhcp_option: ['6,10.0.5.1,10.0.5.53'] })), address), true);
+  const guest = routerAddress({ '.type': 'interface', '.name': 'guest', ipaddr: ['10.0.6.1/24'] });
+  assert.equal(usesOwnDns(lan({ dhcp_option: ['6,10.0.6.1'] }), guest), false);
+});
 
 test('stock settings: devices ask the router', () => {
   assert.deepEqual(readDeviceDns(lan()), router);

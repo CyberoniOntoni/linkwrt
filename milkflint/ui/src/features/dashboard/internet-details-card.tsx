@@ -4,7 +4,7 @@
 // router instead.
 import type { ReactElement, ReactNode } from 'react';
 import { Progress } from '@/components/ui/progress';
-import { ipv4, wanIpv6 } from '@/lib/api/network';
+import { ipv4, lineName, wanIpv6 } from '@/lib/api/network';
 import { formatBitrate, formatDuration } from '@/lib/format';
 import { href } from '@/lib/router';
 import { cn } from '@/lib/utils';
@@ -84,6 +84,8 @@ export function InternetDetailsCard({ d, ap }: { d: Dashboard; ap: boolean }): R
 
   const wan = d.wan;
   const online = wan?.up === true;
+  // Internet over Wi-Fi, a phone or the second port, while the WAN port has none
+  const through = wan && lineName(wan);
   const v4 = ipv4(wan)?.split('/')[0];
   const behind = wanBehindNat(v4);
   // many providers give the router no IPv6 address of its own, only a range for the devices
@@ -136,7 +138,12 @@ export function InternetDetailsCard({ d, ap }: { d: Dashboard; ap: boolean }): R
             </Row>
           )}
           {online && wan.uptime !== undefined && <Row label="Connected for">{formatDuration(wan.uptime)}</Row>}
-          {wan !== undefined && <Row label="Connection">{protoName[wan.proto] ?? wan.proto}</Row>}
+          {wan !== undefined && (
+            <Row label="Connection">
+              {protoName[wan.proto] ?? wan.proto}
+              {through !== undefined && `, through ${through}`}
+            </Row>
+          )}
           {gateway !== undefined && <Row label="Gateway">{gateway}</Row>}
           <Row label="Smart Queue">
             {d.cake.length === 0 ? (

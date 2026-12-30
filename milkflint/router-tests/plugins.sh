@@ -59,6 +59,36 @@ for bad in cut other; do
 done
 rm -f $backup /tmp/whole.tar.gz
 
+# the saved token of Notifications never goes to another server
+alerts=/etc/milkflint/notifications.json
+[ ! -f $alerts ] || mv $alerts /tmp/alerts.kept
+# alerts SERVER TOKEN TOKEN_SET
+alerts() {
+	ubus call milkflint.notifications set '{"enabled":false,"server":"'"$1"'","topic":"home","token":"'"$2"'","token_set":'"$3"',"new_device":true,"interface_down":false,"internet_down":true,"firmware":true,"attack":true,"weekly":true,"public_address":false}' 2>&1
+}
+alerts https://ntfy.example.com tk_secret true >/dev/null
+for server in https://other.example.com http://ntfy.example.com https://ntfy.example.com:8443; do
+	case "$(alerts $server '' false)" in
+	*'"error"'*) ;;
+	*) echo "not ok - the token went along to $server"; failed=1 ;;
+	esac
+	case "$(ubus call milkflint.notifications test '{"server":"'$server'","topic":"home","token":"","token_set":false}' 2>&1)" in
+	*'another server'*) ;;
+	*) echo "not ok - a test would send the token to $server"; failed=1 ;;
+	esac
+done
+grep -q '"server": *"https://ntfy.example.com"' $alerts || { echo "not ok - a refused save changed the server"; failed=1; }
+case "$(alerts https://ntfy.example.com/ '' false)" in
+*'"token_set": true'*) ;;
+*) echo "not ok - the same server lost its token"; failed=1 ;;
+esac
+case "$(alerts https://other.example.com '' true)" in
+*'"token_set": false'*) ;;
+*) echo "not ok - another server without a token could not be saved"; failed=1 ;;
+esac
+rm -f $alerts
+[ ! -f /tmp/alerts.kept ] || mv /tmp/alerts.kept $alerts
+
 # a VPN profile keeps AmneziaWG's fields, and refuses what could be a command
 profiles=/etc/milkflint/vpn-profiles.json
 [ ! -f $profiles ] || mv $profiles /tmp/profiles.kept

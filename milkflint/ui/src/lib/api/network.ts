@@ -173,6 +173,8 @@ export function isUplinkInterface(name: string): boolean {
   return (
     name === 'wan' ||
     name === 'wan6' ||
+    // the second port (features/internet/second-port)
+    name === 'wan2' ||
     name.startsWith('wan_') ||
     name === 'modem' ||
     // the address of a QMI or MBIM modem is on a child interface
@@ -185,16 +187,39 @@ export function isUplinkInterface(name: string): boolean {
   );
 }
 
-/** The interface the internet comes from: wan, or while that is down the preferred of Internet over Wi-Fi and the modem. */
+/** Tunnels: they go over a line, and are none. */
+const tunnels = /^(wireguard|amneziawg|burrow|openvpn|tailscale|gre|vxlan|l2tp|pptp|none$)/;
+
+/**
+ * The interface the internet comes from: wan, or while that is down the preferred of Internet over Wi-Fi and the modem.
+ * With LinkUI a person can have a line of any name, as a repeater, and the last is the home network with a gateway.
+ */
 export function internetLine(interfaces: readonly NetworkInterface[]): NetworkInterface | undefined {
   const wan = interfaces.find((i) => i.interface === 'wan');
   if (wan?.up === true) return wan;
+  const rank = (i: NetworkInterface): number => (isUplinkInterface(i.interface) ? 0 : i.interface === 'lan' ? 2 : 1);
   const [other] = interfaces
-    .filter(
-      (i) => i.up && isUplinkInterface(i.interface) && i.route?.some((r) => r.target === '0.0.0.0' && r.mask === 0) === true,
-    )
-    .sort((a, b) => (a.metric ?? 0) - (b.metric ?? 0));
+    .filter((i) => i.up && !tunnels.test(i.proto) && i.route?.some((r) => r.target === '0.0.0.0' && r.mask === 0) === true)
+    .sort((a, b) => (rank(a) === rank(b) ? (a.metric ?? 0) - (b.metric ?? 0) : rank(a) - rank(b)));
   return other ?? wan;
+}
+
+/** The line that stands in for the WAN port now, and its name in a sentence; undefined while none does. */
+export function standIn(interfaces: readonly NetworkInterface[]): { line: NetworkInterface; name: string } | undefined {
+  const line = internetLine(interfaces);
+  const name = line === undefined ? undefined : lineName(line);
+  return line === undefined || name === undefined ? undefined : { line, name };
+}
+
+/** The name of such a line in a sentence; undefined for the WAN port. */
+export function lineName(line: NetworkInterface): string | undefined {
+  const { interface: name } = line;
+  const device = line.l3_device ?? line.device ?? '';
+  if (name === 'wan' || name.startsWith('wan_') || !line.up) return undefined;
+  if (name === 'wan2') return 'the second port';
+  if (name.startsWith('modem') || /^(usb|wwan|eth.*usb)/.test(device)) return 'the USB modem or phone';
+  if (name.startsWith('wwan') || /^(wlan|phy\d|sta\d|apcli|ra\d)/.test(device)) return 'Wi-Fi';
+  return name === 'lan' ? 'the home network' : `“${name}”`;
 }
 
 export interface Ipv4Subnet {

@@ -4,7 +4,7 @@ SQM downloads come back from ifb with tc_skip_classify, so a software
 flowtable never sees them. With nf_ingress, run the device ingress hook
 on the shaped packet. MilkFlint defaults nf_ingress on.
 
-Based on pesa1234 999-716, itself based on MilkFlint/OddBlueDog 708/724.
+Based on pesa1234 999-716, itself based on an earlier patch (708/724).
 ---
 --- a/drivers/net/ifb.c
 +++ b/drivers/net/ifb.c

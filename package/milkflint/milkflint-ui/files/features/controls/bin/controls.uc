@@ -2,7 +2,7 @@
 // thing on and off: the VPN of Send Through a VPN, guest Wi-Fi, all Wi-Fi of its own, or the lights.
 'use strict';
 
-import { lsdir, readfile, writefile } from 'fs';
+import { access, lsdir, readfile, writefile } from 'fs';
 import { cursor } from 'uci';
 
 const SEEN = '/tmp/milkflint-switch';
@@ -44,6 +44,41 @@ function sections(c, config, wanted) {
 	});
 	return out;
 }
+
+// The white and the blue light on the case, unless a setting of the router gives one of them another job.
+export function case_lights(sys) {
+	if (access('/usr/share/milkflint/addon'))
+		return null;
+	const used = map(sections(cursor(), 'system', (s) => s['.type'] == 'led'), (s) => s.sysfs);
+	for (let names in [ [ 'white:system', 'blue:run' ], [ 'white:status', 'blue:status' ], [ 'white:system', 'blue:system' ] ]) {
+		const pair = map(names, (name) => `${sys ?? '/sys'}/class/leds/${name}`);
+		if (access(pair[0]) && access(pair[1]) && !length(filter(names, (name) => name in used)))
+			return pair;
+	}
+	return null;
+};
+
+// What the two show, white first: 0 is dark, 1 steady, 500 blinking (ms, the kernel's own pace).
+// null: not ours to change. Both are dark when a person or a schedule turned them off, and the
+// router blinks at another pace, for example during an upgrade.
+export function shown(pair) {
+	const now = join(' ', map(pair, (led) => {
+		const trigger = match(readfile(led + '/trigger') ?? '', /\[(.+)\]/)?.[1];
+		return trigger == 'none' ? +readfile(led + '/brightness') : trigger == 'timer' ? +readfile(led + '/delay_on') : trigger;
+	}));
+	return now in [ '1 0', '0 1', '500 0', '0 500' ] ? now : null;
+};
+
+export function show(pair, wanted) {
+	const now = shown(pair);
+	if (now && now != wanted)
+		for (let i, value in split(wanted, ' ')) {
+			writefile(pair[i] + '/trigger', value == '500' ? 'timer' : 'none');
+			if (value != '500')
+				writefile(pair[i] + '/brightness', value);
+		}
+	return now != null;
+};
 
 const access_points = (c, wanted) => sections(c, 'wireless', (s) => s['.type'] == 'wifi-iface' && s.mode == 'ap' && wanted(s));
 const is_guest = (s) => match(type(s.network) == 'array' ? s.network[0] ?? '' : s.network ?? '', /^guest[0-9]*$/s) != null;
@@ -145,6 +180,23 @@ export function lights_on() {
 	let off = false;
 	cursor().foreach('system', 'system', (s) => { off = off || s.leds_off == '1'; });
 	return !off;
+};
+
+export function connection_on() {
+	return cursor().get('milkflint', 'controls', 'connection') == '1';
+};
+
+export function set_connection(on) {
+	const c = cursor();
+	section(c);
+	if (on)
+		c.set('milkflint', 'controls', 'connection', '1');
+	else
+		c.delete('milkflint', 'controls', 'connection');
+	if (!c.commit('milkflint'))
+		return false;
+	system('/etc/init.d/milkflint-controls start >/dev/null 2>&1 &');
+	return true;
 };
 
 // Is the thing on that the switch turns?

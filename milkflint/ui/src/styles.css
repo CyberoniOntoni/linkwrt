@@ -23,6 +23,8 @@
   /* QR codes stay black on white whatever the theme: scanners need it */
   --color-white: #fff;
   --color-black: #000;
+  /* The lights on the router keep their colours too. */
+  --color-led-blue: oklch(58.5% 0.2 262);
 }
 
 @theme inline {

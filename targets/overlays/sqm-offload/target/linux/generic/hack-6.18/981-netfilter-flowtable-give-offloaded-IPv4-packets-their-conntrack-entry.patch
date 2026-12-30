@@ -3,7 +3,7 @@ Subject: [PATCH] netfilter: flowtable: give offloaded IPv4 packets their conntra
 sch_cake NAT fairness needs the conntrack entry on offloaded uploads.
 With sqm_compat, attach it the way the slow path does.
 
-Based on pesa1234 999-715, itself based on MilkFlint/OddBlueDog 707/709.
+Based on pesa1234 999-715, itself based on an earlier patch (707/709).
 ---
 --- a/net/netfilter/nf_flow_table_ip.c
 +++ b/net/netfilter/nf_flow_table_ip.c

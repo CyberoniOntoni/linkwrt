@@ -129,3 +129,18 @@ test('connections sort by bytes, packets, proto or source', () => {
   assert.equal(sortConnections(rows, 'proto')[0]?.proto, 'tcp');
   assert.equal(sortConnections(rows, 'src')[0]?.src, 'a');
 });
+test('an address or prefix change replaces only the first LAN address', () => {
+  const before = { ...form({ cidrStyle: true }), ipaddr: '10.99.1.1', addresses: ['10.99.1.1/24', '10.99.20.1/24'] };
+  assert.deepEqual(toChanges({ ...before, prefix: '23' }, before)[0], {
+    op: 'set',
+    config: 'network',
+    section: 'lan',
+    values: { ipaddr: ['10.99.1.1/23', '10.99.20.1/24'] },
+  });
+  assert.deepEqual(toChanges({ ...before, ipaddr: '10.99.2.1' }, before)[0], {
+    op: 'set',
+    config: 'network',
+    section: 'lan',
+    values: { ipaddr: ['10.99.2.1/24', '10.99.20.1/24'] },
+  });
+});

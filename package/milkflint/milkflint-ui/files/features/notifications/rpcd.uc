@@ -17,6 +17,12 @@ function origin_of(url) {
 	return `${scheme}://${host}:${port}`;
 }
 
+// The saved token is only for the server that it was saved with.
+function other_server(c, url) {
+	const saved = origin_of(c.server);
+	return length(c.token) > 0 && (saved == null || origin_of(url) != saved);
+}
+
 return {
 	'milkflint.notifications': {
 		get: {
@@ -41,6 +47,8 @@ return {
 						return { error: 'Access token contains an invalid line break.' };
 					c.token = a.token;
 				}
+				else if (other_server(c, a.server))
+					return { error: 'This is another server. Enter its access token, or remove the saved one.' };
 				c.enabled = a.enabled; c.server = trim(a.server); c.topic = trim(a.topic);
 				for (let alert in notify.ALERTS)
 					c[alert] = a[alert];
@@ -55,19 +63,17 @@ return {
 			args: { server: '', topic: '', token: '', token_set: false },
 			call: function(req) {
 				const a = req?.args ?? {}, c = notify.load();
-				const saved_origin = origin_of(c.server);
 				const req_server = (type(a.server) == 'string' && trim(a.server) != '') ? trim(a.server) : c.server;
-				const req_origin = origin_of(req_server);
-				if (req_server != c.server)
-					c.server = req_server;
+				const other = other_server(c, req_server);
+				c.server = req_server;
 				if (type(a.topic) == 'string' && trim(a.topic) != '')
 					c.topic = trim(a.topic);
 				if (a.token_set == true) {
 					if (type(a.token) != 'string' || match(a.token, /[\r\n]/))
 						return { error: 'Access token contains an invalid line break.' };
 					c.token = a.token;
-				} else if (c.token && (saved_origin == null || req_origin == null || req_origin != saved_origin)) {
-					return { error: 'Enter an access token for the new server URL before sending a test.' };
+				} else if (other) {
+					return { error: 'This is another server. Enter its access token, or remove the saved one.' };
 				}
 				if (!notify.valid(c) || !match(c.topic, /^[A-Za-z0-9_-]{1,128}$/s))
 					return { error: 'Enter a valid server URL and topic first.' };
