@@ -1,0 +1,24 @@
+Subject: [PATCH] netfilter: ctnetlink: zero the counters only when they fit
+
+IPCTNL_MSG_CT_GET_CTRZERO sets the counters of a connection to 0 while it
+writes them to the message. If the message is full, the entry is taken back
+and written again in the next message, with counters of 0: the traffic
+since the last read is lost for whoever adds it up, such as nlbwmon.
+
+End the message before the counters are touched, unless there is surely room
+for the rest of the entry.
+
+--- a/net/netfilter/nf_conntrack_netlink.c
++++ b/net/netfilter/nf_conntrack_netlink.c
+@@ -629,6 +629,11 @@
+ 
+ 	if (ctnetlink_dump_info(skb, ct) < 0)
+ 		goto nla_put_failure;
++	/* the counters are set to 0 below: only when all of it surely fits */
++	if (extinfo && type == IPCTNL_MSG_CT_GET_CTRZERO &&
++	    skb_tailroom(skb) < 1024)
++		goto nla_put_failure;
++
+ 	if (extinfo && ctnetlink_dump_extinfo(skb, ct, type) < 0)
+ 		goto nla_put_failure;
+ 
