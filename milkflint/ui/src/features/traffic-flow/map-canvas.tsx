@@ -56,6 +56,7 @@ export function MapCanvas({
   paused,
   onSelectCc,
   onClearFilters,
+  compact,
 }: TrafficMapProps): ReactElement {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hover, setHover] = useState<MapHover>();
@@ -328,6 +329,7 @@ export function MapCanvas({
       filtered={filtered}
       onClearFilters={onClearFilters}
       hover={hover}
+      compact={compact}
     >
       <canvas
         ref={canvasRef}

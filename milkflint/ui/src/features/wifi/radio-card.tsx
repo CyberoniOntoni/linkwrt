@@ -2,6 +2,7 @@
 // mode, width, channel and power, then the rarely changed (a hidden name, a
 // random address, a forced cipher, beamforming), all shown; the card's foot
 // points to the Wi-Fi driver page for the rest.
+import { ChannelPicture } from './channel-picture';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Field } from '@/components/field';
@@ -35,12 +36,15 @@ type Set = <K extends keyof RadioForm>(key: K, value: RadioForm[K]) => void;
 
 export function RadioFields({
   form,
+  saved,
   options,
   rules,
   onChange: set,
   onBand,
 }: {
   form: RadioForm;
+  /** As it is on the router, for the picture of the channels. */
+  saved: RadioForm;
   options: RadioOptions | undefined;
   /** The country's rules, for each channel's power limit. */
   rules: readonly RegRule[] | undefined;
@@ -287,6 +291,7 @@ export function RadioFields({
             </SelectContent>
           </Select>
         </Field>
+        <ChannelPicture form={form} saved={saved} />
         {form.band === '5g' && (options?.dfs.length ?? 0) > 0 && (
           <Field
             id={id('dfs')}

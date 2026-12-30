@@ -4,7 +4,7 @@
 // (tests/wifi-scan-model.test.ts).
 import type { Frequency, RegRule } from '@/lib/api/wireless';
 import { widthAllowed } from '../wifi/model';
-import type { ScannedNetwork, ScanState } from './api';
+import type { ScannedNetwork, ScannedRadio, ScanState } from './api';
 import {
   bandChannels,
   type BandId,
@@ -140,6 +140,22 @@ export function ago(seconds: number): string {
   if (seconds < 3600) return `${String(Math.floor(seconds / 60))} min ago`;
   if (seconds < 86400) return `${String(Math.floor(seconds / 3600))} h ago`;
   return `${String(Math.floor(seconds / 86400))} d ago`;
+}
+
+/** The 5 GHz channels that radar uses too, 52 to 144 (MHz). */
+const RADAR: readonly [number, number] = [5250, 5730];
+
+/**
+ * Why a band did not scan, in words. Outside Europe, Linux does not let an access point leave
+ * a channel that radar uses, not even for a scan, and says no more than "Object busy".
+ */
+export function scanProblem(radio: Pick<ScannedRadio, 'error' | 'band' | 'mhz' | 'width' | 'center'>): string {
+  if (radio.error !== 'Object busy') return `${radio.error ?? 'no reason given'}.`;
+  const middle = radio.center ?? radio.mhz;
+  const half = (radio.width ?? 20) / 2;
+  if (radio.band === '5g' && middle !== null && middle + half > RADAR[0] && middle - half < RADAR[1])
+    return 'it is on a channel that radar uses too, and in your country the router may not leave it to scan. To scan, choose channel 36 to 48 with a width of 80 MHz or less.';
+  return 'the radio is busy. Try again in a minute.';
 }
 
 /**

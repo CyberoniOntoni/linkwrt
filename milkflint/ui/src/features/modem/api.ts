@@ -18,6 +18,8 @@ const statusSchema = z.object({
       usb_id: z.string(),
     }),
   ),
+  /** the router can cut the power of the USB port */
+  restart_usb: z.boolean().optional(),
   iphone: z.boolean(),
   /** the service that pairs with an iPhone: 'missing' on an OpenWrt without it */
   pairing: z.enum(['missing', 'off', 'on']),
@@ -81,6 +83,12 @@ export async function loadModem(): Promise<ModemData> {
 export async function pairIphone(on: boolean): Promise<void> {
   const r = await call('milkflint.modem', 'iphone', { on }, z.object({ ok: z.boolean(), error: z.string().optional() }));
   if (!r.ok) throw new Error(r.error ?? 'The pairing service did not start.');
+}
+
+/** Cut the power of the USB port for 5 seconds. */
+export async function restartUsb(): Promise<void> {
+  const r = await call('milkflint.modem', 'restart_usb', {}, z.object({ ok: z.boolean(), error: z.string().optional() }));
+  if (!r.ok) throw new Error(r.error ?? 'The USB port did not restart.');
 }
 
 /**

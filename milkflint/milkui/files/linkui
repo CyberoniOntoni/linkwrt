@@ -1,0 +1,30 @@
+#!/bin/sh
+# What a person types on the router. The package is still called milkui: an update of a router that
+# has it needs the same name.
+
+main() {
+	case "$1" in
+		remove)
+			if [ -t 0 ] && [ "$2" != -y ]; then
+				printf 'Remove LinkUI? LuCI will be the start page again. [y/N] '
+				read -r answer
+				case "$answer" in y|Y|yes) ;; *) echo 'Nothing has changed.'; exit 0 ;; esac
+			fi
+			# this file goes away too, so nothing of it may be read after this
+			apk --wait 120 del milkui && echo 'LinkUI is removed.'
+			;;
+		update)
+			apk --timeout 15 --wait 120 update && apk --timeout 15 --wait 120 upgrade milkui && echo "LinkUI $(cat /usr/share/milkui/addon)"
+			;;
+		version)
+			cat /usr/share/milkui/addon
+			;;
+		*)
+			printf '%s\n' 'linkui update    get the newest LinkUI' 'linkui remove    remove LinkUI, and make LuCI the start page again' 'linkui version   the version on this router'
+			[ -z "$1" ] || [ "$1" = help ] || exit 1
+			;;
+	esac
+	exit $?
+}
+
+main "$@"

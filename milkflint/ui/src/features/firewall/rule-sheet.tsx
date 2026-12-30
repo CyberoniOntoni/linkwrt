@@ -3,6 +3,9 @@
 // conditions that include or exclude ("!" in fw4), and the section as it
 // will be in /etc/config/firewall before saving. Options it doesn't show
 // stay as they are.
+import { LivePicture } from '@/components/live-picture/scene';
+import { packetOf } from './decide';
+import { packetScene } from './picture';
 import { BanIcon, CheckIcon, EarOffIcon, PlusIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type KeyboardEvent, type ReactElement, useId, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -330,6 +333,34 @@ export function RuleSheet({
     data.cfg,
     rule,
   );
+  // the same rule as fw4 will read it, to show one connection it is about
+  const nots = (c: Cond | undefined): string[] => [...(c?.include ?? []), ...(c?.exclude ?? []).map((x) => `!${x}`)];
+  const drafted: Rule = {
+    section: rule?.section ?? 'new',
+    label: f.name === '' ? 'This rule' : f.name,
+    name: f.name === '' ? 'This rule' : f.name,
+    enabled: f.enabled,
+    target: f.target,
+    src: f.src === ROUTER ? undefined : f.src,
+    dest: f.dest === ROUTER ? undefined : f.dest,
+    srcIp: nots(f.conds.src_ip),
+    srcMac: nots(f.conds.src_mac),
+    srcPort: nots(f.conds.src_port),
+    destIp: nots(f.conds.dest_ip),
+    destPort: nots(f.conds.dest_port),
+    proto: f.proto,
+    icmpTypes: nots(f.conds.icmp_type),
+    family: f.family,
+    limit: f.limit === '' ? undefined : f.limit,
+    schedule: f.scheduled ? { start: undefined, stop: undefined, weekdays: [] } : undefined,
+    extra: rule?.extra ?? [],
+  };
+  const packet = packetOf(drafted, data.cfg);
+  const after = {
+    ...data.cfg,
+    rules:
+      rule === undefined ? [...data.cfg.rules, drafted] : data.cfg.rules.map((r) => (r.section === rule.section ? drafted : r)),
+  };
   const standard = f.target === 'ACCEPT' || f.target === 'REJECT' || f.target === 'DROP';
   const wan = wanZone(data.cfg)?.name;
   const zones = data.cfg.zones.map((z) => ({ value: z.name, label: z.name }));
@@ -746,6 +777,14 @@ export function RuleSheet({
             )}
           </div>
           <div className="flex flex-col gap-4 border-t px-6 py-5">
+            {packet !== undefined && (
+              <LivePicture
+                bare
+                title="A connection this rule is about"
+                now={packetScene(data.cfg, packet, data.names)}
+                next={packetScene(after, packet, data.names)}
+              />
+            )}
             <RuleChangePreview preview={preview} />
             <UciPreview type="rule" original={section} changes={changes} />
           </div>

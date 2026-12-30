@@ -79,17 +79,24 @@ export interface ProxyServers {
 }
 
 /** What dnsproxy is set to for a main server and an optional backup. */
-export function proxyServers(main: ServerPick, proto: Proto, backup: ServerPick | undefined, use: BackupUse): ProxyServers {
+export function proxyServers(
+  main: ServerPick,
+  proto: Proto,
+  backup: ServerPick | undefined,
+  use: BackupUse,
+  more: readonly string[] = [],
+): ProxyServers {
   const mainUrl = encryptedUrl(main, proto);
   const backupUrl = backup === undefined ? undefined : encryptedUrl(backup, backupProto(main, proto));
   const plain = (pick: ServerPick): readonly string[] =>
     pick.provider === 'custom' ? ['1.1.1.1', '9.9.9.9'] : (serverOf(pick)?.v4 ?? []);
   const bootstrap = [...new Set([...plain(main), ...(backup === undefined ? [] : plain(backup))])].map((ip) => `${ip}:53`);
   if (mainUrl === undefined) return { upstream: [], fallback: [], bootstrap, mode: undefined };
-  if (backupUrl === undefined || backupUrl === mainUrl) return { upstream: [mainUrl], fallback: [], bootstrap, mode: undefined };
+  const others = [...new Set([...(backupUrl === undefined ? [] : [backupUrl]), ...more])].filter((url) => url !== mainUrl);
+  if (others.length === 0) return { upstream: [mainUrl], fallback: [], bootstrap, mode: undefined };
   return use === 'parallel'
-    ? { upstream: [mainUrl, backupUrl], fallback: [], bootstrap, mode: 'parallel' }
-    : { upstream: [mainUrl], fallback: [backupUrl], bootstrap, mode: undefined };
+    ? { upstream: [mainUrl, ...others], fallback: [], bootstrap, mode: 'parallel' }
+    : { upstream: [mainUrl], fallback: others, bootstrap, mode: undefined };
 }
 
 /** A server's name for a sentence: "Cloudflare Family", or "the custom server". */

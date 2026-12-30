@@ -16,6 +16,7 @@ import {
   GaugeIcon,
   GlobeIcon,
   type LucideIcon,
+  MapIcon,
   MemoryStickIcon,
   MonitorSmartphoneIcon,
   RadioTowerIcon,
@@ -50,6 +51,7 @@ import { SystemCard } from './system-card';
 import { TemperaturesCard } from './temperatures-card';
 import { BusiestTile, CpuTile, DevicesTile, InternetTile, ResponsivenessTile, SqmTile, TemperatureTile, WifiTile } from './tiles';
 import { TrafficCard } from './traffic-card';
+import { TrafficMapCard } from './traffic-map-card';
 import { UsageCard } from './usage-card';
 import type { Dashboard } from './use-dashboard';
 import { RemoteAccessCard, VpnCard } from './vpn-cards';
@@ -112,6 +114,16 @@ export const widgets = {
     group: 'Internet',
     sizes: [size(4, 1), size(2, 1), size(3, 1), size(2, 2)],
     render: ({ d }) => <TrafficCard d={d} />,
+  },
+  'traffic-map': {
+    title: 'Live Traffic map',
+    description: 'Where your connections go now, on a world map.',
+    icon: MapIcon,
+    group: 'Internet',
+    sizes: [size(2, 2), size(3, 2), size(4, 2)],
+    render: () => <TrafficMapCard />,
+    // the main router has the connections of the devices
+    hidden: ({ ap }) => ap,
   },
   'internet-details': {
     title: 'Internet connection',

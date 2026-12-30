@@ -1,6 +1,8 @@
 // Dedicated VLANs & physical port / Wi-Fi binding page.
 // Card layout inspired by GL.iNet LAN cards, built cleanly in Monokai milk
 // with live Flint 4 port awareness and atomic uci rollback via useApply().
+import { RoomsPicture } from './rooms-picture';
+import { roomsOf } from './rooms';
 import {
   EthernetPortIcon,
   LayersIcon,
@@ -174,6 +176,7 @@ export function VlansPage(): ReactElement {
           <FormSkeleton />
         ) : (
           <>
+            <RoomsPicture now={roomsOf(data, EMPTY_PENDING)} next={roomsOf(data, pending)} />
             {/* Live Flint 4 10-port socket strip */}
             <Card>
               <CardHeading

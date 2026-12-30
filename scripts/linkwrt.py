@@ -26,6 +26,7 @@ SYSUPGRADE = "squashfs-sysupgrade"
 FILES = {
     "gl-be14000": (SYSUPGRADE, "squashfs-factory", "preloader", "initramfs-kernel"),
     "gl-mt6000": (SYSUPGRADE, "squashfs-factory"),
+    "gl-be10000": (SYSUPGRADE,),
     "gl-mt3000": (SYSUPGRADE,),
     "gl-mt3600be": (SYSUPGRADE,),
     "gl-mt2500": (SYSUPGRADE, "squashfs-factory"),

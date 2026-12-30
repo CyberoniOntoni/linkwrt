@@ -151,7 +151,7 @@ function same_router(a, b) {
  *   mesh: kernel_mesh(), roaming: usteer's remote_info, arp: neighbours(),
  *   names: lease_names(), gateway: the address this router gets internet from
  *   over its own LAN (it is an access point then), portal: the mesh address of
- *   the main router, as mesh11sd has it.
+ *   the main router, as mesh11sd has it, port: bridge_ports().
  */
 export function chart(seen) {
 	const nodes = {}, order = [];
@@ -208,10 +208,26 @@ export function chart(seen) {
 	}
 
 	let main = seen.gateway ? address[seen.gateway] : null;
+	// An access point sees every router on the cable. Those behind the port of the main
+	// router hang on that one, and not on this. usteer hears them all the same way.
+	if (main && nodes[main].link == 'wire')
+		for (let id in order)
+			if (id != main && nodes[id].link == 'wire' && nodes[id].via == null && (seen.port?.[id] ?? seen.port?.[main]) == seen.port?.[main])
+				nodes[id].via = main;
 	if (!main && seen.portal && nodes[seen.portal])
 		main = seen.portal;
 	return { main: main ?? null, nodes: map(order, (id) => nodes[id]) };
 };
+
+/** Behind which port of its LAN bridge this router learned an address: address to number. */
+function bridge_ports() {
+	const out = {}, fdb = readfile('/sys/class/net/br-lan/brforward') ?? '';
+	// struct __fdb_entry, 16 bytes: the address, the port, whether it is our own, the age, and the rest of the port
+	for (let i = 0; i + 16 <= length(fdb); i += 16)
+		if (!ord(fdb, i + 7))
+			out[sprintf('%02x:%02x:%02x:%02x:%02x:%02x', ord(fdb, i), ord(fdb, i + 1), ord(fdb, i + 2), ord(fdb, i + 3), ord(fdb, i + 4), ord(fdb, i + 5))] = ord(fdb, i + 6) + 256 * ord(fdb, i + 12);
+	return out;
+}
 
 /** Everything the map of the Mesh page draws. */
 export function map_of(bus) {
@@ -245,7 +261,7 @@ export function map_of(bus) {
 	const portal = match(readfile('/tmp/mesh11sd/active_portal') ?? '', /portal_mac="([0-9a-fA-F:]{17})"/);
 	const radio = kernel_mesh();
 	const out = chart({
-		mesh: radio, roaming, arp, names: lease_names(), gateway, portal: portal ? lc(portal[1]) : null
+		mesh: radio, roaming, arp, names: lease_names(), port: bridge_ports(), gateway, portal: portal ? lc(portal[1]) : null
 	});
 	return {
 		self: { name: trim(readfile('/proc/sys/kernel/hostname') ?? '') || null, ip: address, devices: radio.devices },

@@ -7,6 +7,7 @@
 import { SlidersHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
+import { QueuePicture } from './picture';
 import { PageHeader } from '@/components/layout/page-header';
 import { NeedsPackage } from '@/components/needs-package';
 import { FormSkeleton, LoadError } from '@/components/page-states';
@@ -217,6 +218,7 @@ export function SqmPage(): ReactElement {
         ) : (
           <>
             <ShapingNow live={live} problems={problems} savedOn={data.form.enabled} />
+            <QueuePicture saved={data.form} form={form} live={live.data} />
             {data.installed && (
               <MeasureCard
                 disabled={state.phase === 'applying'}

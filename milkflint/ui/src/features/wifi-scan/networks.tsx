@@ -31,6 +31,7 @@ import {
   scannedBands,
   scanIfaces,
   STALE_AFTER_S,
+  scanProblem,
 } from './model';
 import { type Blip, type OwnChannel, Radar } from './radar';
 import { bandLabel, bandOrder, channelLoads, emptyNarrower, layoutSectors, overlapMhz, quietest, spanOf } from './spectrum';
@@ -230,7 +231,7 @@ export function NearbyNetworks(): ReactElement {
         <Alert variant="warning">
           <TriangleAlertIcon />
           <AlertTitle>Not every band scanned</AlertTitle>
-          <AlertDescription>{failed.map((r) => `${bandLabel(r.band ?? r.phy)}: ${r.error ?? ''}`).join('. ')}</AlertDescription>
+          <AlertDescription>{failed.map((r) => `${bandLabel(r.band ?? r.phy)}: ${scanProblem(r)}`).join(' ')}</AlertDescription>
         </Alert>
       )}
       {radiosPoll.data !== undefined && scannable.length === 0 && (

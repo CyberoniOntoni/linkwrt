@@ -43,6 +43,10 @@ on:
         description: Compile everything again (the downloads and ccache stay)
         default: false
         type: boolean
+      board:
+        description: Only this router, a folder in targets/ (a test version, without the VM test)
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -81,9 +85,14 @@ jobs:
 
       - name: What this run makes
         id: kind
+        env:
+          ONLY: ${{ inputs.board }}
         run: |
           kind=artifact
           boards=$(python3 scripts/linkwrt.py boards)
+          if [ -n "$ONLY" ]; then
+            boards=$(python3 -c 'import json, sys; assert sys.argv[2] in json.loads(sys.argv[1]), "no such router"; print(json.dumps([sys.argv[2]]))' "$boards" "$ONLY")
+          fi
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             kind=$(python3 scripts/linkwrt.py tag kind "$GITHUB_REF_NAME")
             boards=$(python3 scripts/linkwrt.py tag boards "$GITHUB_REF_NAME")
@@ -263,7 +272,8 @@ jobs:
   vm-test:
     name: VM test
     needs: [guard, plan]
-    if: github.repository == 'REFFIXX/LinkWRT' && needs.plan.outputs.build == 'true'
+    # a test version of one router: push the branch as vm-test/<name> for this test
+    if: github.repository == 'REFFIXX/LinkWRT' && needs.plan.outputs.build == 'true' && !inputs.board
     uses: ./.github/workflows/vm-test.yml
 
   # the router's plugins, and real packets through its firewall

@@ -191,7 +191,7 @@ test('Ctrl+C copies what is selected, and does not stop the program', async () =
   await userEvent.keyboard('{Control>}c{/Control}');
   expect(copied.join()).toContain('milk');
   expect(router.typed).toBe('');
-  await expect.element(page.getByRole('button', { name: /^Copy/ })).toBeDisabled();
+  await expect.element(page.getByRole('button', { name: 'Select text to copy' })).toBeVisible();
   await userEvent.keyboard('{Control>}c{/Control}');
   await expect.poll(() => router.typed).toBe('\x03');
   document.removeEventListener('copy', listen);
@@ -332,4 +332,21 @@ test('the time limit is saved', async () => {
   await screen.getByRole('button', { name: 'Font and time limit' }).click();
   await screen.getByLabelText('Close a prompt that nobody uses').selectOptions('Never');
   await expect.poll(() => router.calls).toContain('milkflint.terminal limit');
+});
+
+test('without a selection, Copy shows the text as a page where a phone can select it', async () => {
+  await page.viewport(390, 700);
+  await render(<TerminalPage />);
+  says(`first line\r\n${'long '.repeat(40)}end\r\n${PROMPT}`);
+  await shows('root@Milk');
+  await page.getByRole('button', { name: 'Select text to copy' }).click();
+  const text = page.getByRole('region', { name: 'Text of the terminal' }).element().querySelector('pre');
+  if (text === null) throw new Error('no text');
+  // the browser selects it, and a long line is one line
+  expect(getComputedStyle(text).userSelect).toBe('text');
+  expect(text.textContent.split('\n')).toEqual(['first line', `${'long '.repeat(40)}end`, 'root@Milk:~#']);
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+  await page.getByRole('button', { name: 'Copy all text' }).click();
+  expect(write).toHaveBeenCalledWith(text.textContent);
+  await expect.element(page.getByRole('region', { name: 'Text of the terminal' })).not.toBeInTheDocument();
 });

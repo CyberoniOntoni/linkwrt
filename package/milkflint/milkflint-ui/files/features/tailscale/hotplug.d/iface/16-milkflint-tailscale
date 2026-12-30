@@ -1,0 +1,8 @@
+#!/bin/sh
+# Multi-WAN changed the line. Tailscale does not see that, and kept its connection
+# to a relay on the old line for more than 40 seconds: now it opens a new one at once.
+# Direct connections find the new line by themselves.
+case "$ACTION" in
+	# In the background and without the lock (1000): Multi-WAN waits for this script.
+	connected|disconnected) { /etc/init.d/tailscale running && tailscale debug break-derp-conns; } >/dev/null 2>&1 1000>&- & ;;
+esac

@@ -51,6 +51,7 @@ import { cursor } from 'uci';
 import * as uloop from 'uloop';
 import * as nl80211 from 'nl80211';
 import { decide, auto_pace, attempts_delta, band_of, settings_of, WEIGHT_FULL } from './airtime-policy.uc';
+import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 import * as files from './airtime-read.uc';
 
 const DEBUGFS = '/sys/kernel/debug/ieee80211';
@@ -290,7 +291,7 @@ function release_all() {
 }
 
 function names() {
-	const out = {};
+	const out = lan.short_names(lan.hosts());
 	for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
 		const f = split(line, ' ');
 		if (length(f) >= 4 && f[3] != '*')

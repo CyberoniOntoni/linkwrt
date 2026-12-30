@@ -15,6 +15,7 @@ import {
   type Radio,
   scannedBands,
   scanIfaces,
+  scanProblem,
 } from '../src/features/wifi-scan/model.ts';
 import type { RegRule } from '../src/lib/api/wireless.ts';
 
@@ -278,4 +279,15 @@ test('faint neighbours are no reason to move', () => {
   const a = bandAnswer(radio(), [heard('2g', 6, -86)], gb, true);
   assert.equal(a.state, 'shared');
   assert.equal(a.move, undefined);
+});
+
+test('a refused scan on a radar channel says what to do', () => {
+  const radio = { error: 'Object busy', band: '5g', mhz: 5500, width: 80, center: 5530 };
+  assert.match(scanProblem(radio), /radar/);
+  // 160 MHz from channel 36 reaches into them
+  assert.match(scanProblem({ ...radio, mhz: 5180, width: 160, center: 5250 }), /radar/);
+  assert.match(scanProblem({ ...radio, mhz: 5180, width: 80, center: 5210 }), /Try again/);
+  assert.match(scanProblem({ ...radio, mhz: 5745, width: 80, center: 5775 }), /Try again/);
+  assert.match(scanProblem({ ...radio, band: '6g', mhz: 5975, width: 20, center: 5975 }), /Try again/);
+  assert.equal(scanProblem({ ...radio, error: 'Invalid argument' }), 'Invalid argument.');
 });

@@ -53,11 +53,16 @@ import {
 } from './model';
 import { InternetPorts, type PortUse } from './ports-card';
 import { removeSecondPortChanges, secondPortChanges } from './second-port';
+import { syncIpv6 } from '../ipv6/lan';
 import { factoryWan, useDevice } from '@/lib/device';
 import { portName } from '../dashboard/ports';
 
 async function loadInternet(): Promise<InternetForm> {
-  const [sections, sqm] = await Promise.all([getConfig('network'), getConfig('sqm').catch(() => undefined)]);
+  const [sections, sqm, dhcp] = await Promise.all([
+    getConfig('network'),
+    getConfig('sqm').catch(() => undefined),
+    getConfig('dhcp').catch(() => undefined),
+  ]);
   const wan = sections.find((s) => s['.name'] === 'wan');
   const wan6 = sections.find((s) => s['.name'] === 'wan6');
   const dns = list(wan, 'dns');
@@ -89,6 +94,7 @@ async function loadInternet(): Promise<InternetForm> {
     devSection: baseDev?.['.name'],
     legacyWanMac: devMac === undefined && wanMac !== undefined,
     legacyWanMtu: str(activeDev, 'mtu') === undefined && str(wan, 'mtu') !== undefined,
+    dhcp,
     sqmQueue: internetQueue(sqm),
   };
 }
@@ -653,7 +659,19 @@ export function InternetPage(): ReactElement {
         onSave={() => {
           if (form !== undefined && data !== undefined) {
             const changes = toChanges(form, data);
-            void apply(changes, withSqmSync(changes));
+            const options = withSqmSync(changes);
+            const ipv6 = changes.some((c) => c.config === 'dhcp');
+            void apply(
+              changes,
+              ipv6
+                ? {
+                    after: async () => {
+                      await options.after?.();
+                      await syncIpv6();
+                    },
+                  }
+                : options,
+            );
           }
         }}
         onRevert={() => {

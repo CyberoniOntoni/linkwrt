@@ -9,16 +9,13 @@
 'use strict';
 
 import { access, basename, glob, mkdir, readfile, rename, stat, writefile } from 'fs';
-import { STATE as NAMES, is_ap } from '/usr/libexec/milkflint/lan-names.uc';
+import { is_ap, look } from '/usr/libexec/milkflint/lan-names.uc';
 
 const DIR = '/etc/milkflint';
 const FILE = `${DIR}/devices.json`;
 const RETAIN = 30 * 24 * 3600;
 const MAX_DEVICES = 512;
 const MAX_BYTES = 65536;
-// when lan-names last started, and how long until it does again
-const STARTED = `${NAMES}.started`;
-const AGAIN_S = 300;
 
 const read_json = (path) => {
 	try {
@@ -168,17 +165,9 @@ function ports() {
 	return { devices: out };
 }
 
-// As a router there is nothing to find: the DHCP server here has them all.
 function names() {
-	if (!is_ap())
-		return { ap: false, hosts: {} };
-	const age = time() - (stat(STARTED)?.mtime ?? 0);
-	if (age < 0 || age >= AGAIN_S) {
-		mkdir('/tmp/milkflint');
-		writefile(STARTED, '');
-		system([ 'start-stop-daemon', '-S', '-b', '-x', '/usr/libexec/milkflint/lan-names' ]);
-	}
-	return { ap: true, hosts: read_json(NAMES)?.hosts ?? {} };
+	const ap = is_ap();
+	return { ap, hosts: look(ap) };
 }
 
 return {

@@ -24,7 +24,8 @@ function service_enabled() {
 }
 
 function running() {
-	return system('pidof tailscaled >/dev/null 2>&1') == 0;
+	// Not pidof: the command `tailscale` is the same file, so it finds that too.
+	return system('/etc/init.d/tailscale running >/dev/null 2>&1') == 0;
 }
 
 function https_url(text) {
@@ -121,7 +122,7 @@ function ensure_started() {
 	system('/etc/init.d/tailscale enable >/dev/null 2>&1');
 	if (!running()) {
 		system('/etc/init.d/tailscale start >/dev/null 2>&1');
-		sh('i=0; while [ "$i" -lt 8 ]; do pidof tailscaled >/dev/null 2>&1 && exit 0; i=$((i+1)); sleep 1; done; exit 0');
+		sh('i=0; while [ "$i" -lt 8 ]; do /etc/init.d/tailscale running && [ -S /var/run/tailscale/tailscaled.sock ] && exit 0; i=$((i+1)); sleep 1; done; exit 0');
 	}
 }
 

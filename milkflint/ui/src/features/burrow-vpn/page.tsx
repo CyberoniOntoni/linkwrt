@@ -1363,7 +1363,7 @@ export function BurrowVpnPage(): ReactElement {
                             <Field
                               id={`burrow-mtu-${tunnel.instance}`}
                               label="MTU"
-                              hint="Tunnel MTU from 1280 to 1500 bytes. 0 uses the provider’s default."
+                              hint="Tunnel MTU from 1280 to 1500 bytes. 0 sets it by itself, so it fits your internet connection."
                             >
                               <Input
                                 id={`burrow-mtu-${tunnel.instance}`}

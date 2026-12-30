@@ -54,6 +54,27 @@ const REFRESH_OPTIONS: readonly { value: RefreshKey; label: string; title: strin
   { value: '5000', label: '5s', title: 'Gentle refresh' },
 ];
 
+/** The view and the refresh rate stay as chosen, in this browser. */
+const VIEW_KEY = 'milkflint.traffic.view';
+const REFRESH_KEY = 'milkflint.traffic.refresh';
+
+function saved<T extends string>(key: string, options: readonly { value: T }[], usual: T): T {
+  try {
+    const value = localStorage.getItem(key);
+    return options.find((o) => o.value === value)?.value ?? usual;
+  } catch {
+    return usual; // storage is blocked
+  }
+}
+
+function save(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // it stays for this visit
+  }
+}
+
 const LINES = [
   { label: 'Web', color: 'var(--chart-2)', of: (s: TrafficSnapshot) => s.categories.web },
   { label: 'QUIC and gaming', color: 'var(--chart-3)', of: (s: TrafficSnapshot) => s.categories.quic + s.categories.gaming },
@@ -175,8 +196,16 @@ export function TrafficFlowPage(): ReactElement {
   const [moment, setMoment] = useState<number>();
   const [replaying, setReplaying] = useState(false);
   const paused = moment !== undefined;
-  const [view, setView] = useState<ViewMode>('split');
-  const [refreshMs, setRefreshMs] = useState<RefreshKey>('3000');
+  const [view, setView] = useState<ViewMode>(() => saved(VIEW_KEY, VIEW_OPTIONS, 'split'));
+  const [refreshMs, setRefreshMs] = useState<RefreshKey>(() => saved(REFRESH_KEY, REFRESH_OPTIONS, '3000'));
+  const chooseView = (next: ViewMode): void => {
+    setView(next);
+    save(VIEW_KEY, next);
+  };
+  const chooseRefresh = (next: RefreshKey): void => {
+    setRefreshMs(next);
+    save(REFRESH_KEY, next);
+  };
   const [filter, setFilter] = useState<TrafficFilter>({});
   const [search, setSearch] = useState('');
   const [history, setHistory] = useState<readonly TrafficSnapshot[]>([]);
@@ -265,7 +294,7 @@ export function TrafficFlowPage(): ReactElement {
             <Badge variant={paused ? 'secondary' : stale ? 'warning' : 'success'}>
               {data !== undefined && paused ? `Paused at ${clock(data.ts)}` : stale ? 'Reconnecting' : 'Live'}
             </Badge>
-            <Segmented<RefreshKey> label="Refresh rate" value={refreshMs} options={REFRESH_OPTIONS} onChange={setRefreshMs} />
+            <Segmented<RefreshKey> label="Refresh rate" value={refreshMs} options={REFRESH_OPTIONS} onChange={chooseRefresh} />
             {paused && (
               <Button
                 size="sm"
@@ -351,7 +380,7 @@ export function TrafficFlowPage(): ReactElement {
 
           {/* View switcher */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Segmented<ViewMode> label="View mode" value={view} options={VIEW_OPTIONS} onChange={setView} />
+            <Segmented<ViewMode> label="View mode" value={view} options={VIEW_OPTIONS} onChange={chooseView} />
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               {filter.cc !== undefined && (
                 <FilterChip

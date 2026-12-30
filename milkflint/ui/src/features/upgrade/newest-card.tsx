@@ -90,7 +90,7 @@ export function NewestCard({ releases, onImage }: { releases: string; onImage: (
         )}
         {found !== undefined && !found.newer && error === '' && (
           <Note tone="success" icon={<CheckCircle2Icon />} title="You have the newest version">
-            Smooth. Milky.
+            There is nothing to install.
           </Note>
         )}
         {error !== '' && (

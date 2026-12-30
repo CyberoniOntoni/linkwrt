@@ -60,6 +60,8 @@ export interface DnsForm {
   backup: ProviderId | 'custom';
   backupServer: string;
   backupCustom: string;
+  /** More servers after the second one, separated by commas or spaces (milkflint.dns.backup_more). */
+  backupMore: string;
   /** Whether the router caches at all: off is dnsmasq's size 0, and no dnsproxy cache. */
   cacheOn: boolean;
   /** dnsmasq's cache, in answers; empty for the default. */
@@ -122,20 +124,29 @@ const isAddressList = (v: string): boolean => {
   return ips.length > 0 && ips.every((ip) => ipToInt(ip) !== undefined || isIpv6(ip));
 };
 
+/** The servers after the second one. */
+const moreServers = (f: DnsForm): string[] => (f.pair === 'one' ? [] : splitList(f.backupMore));
+/** Each asked server takes a place in every lookup, so not a whole list of them. */
+const MOST_MORE = 6;
+
 /** What dnsmasq forwards to (plain: the servers; encrypted: dnsproxy), and what dnsproxy uses. */
 export function plan(f: DnsForm): { dnsmasq: string[]; proxy: ProxyServers | undefined } {
-  if (f.mode === 'static') return { dnsmasq: plainServers(mainPick(f), backupPick(f)), proxy: undefined };
+  if (f.mode === 'static')
+    return { dnsmasq: [...new Set([...plainServers(mainPick(f), backupPick(f)), ...moreServers(f)])], proxy: undefined };
   if (f.mode === 'encrypted')
-    return { dnsmasq: [PROXY], proxy: proxyServers(mainPick(f), f.proto, backupPick(f), backupUseOf(f.pair)) };
+    return { dnsmasq: [PROXY], proxy: proxyServers(mainPick(f), f.proto, backupPick(f), backupUseOf(f.pair), moreServers(f)) };
   return { dnsmasq: [], proxy: undefined };
 }
 
 const NAME = /^(?=.{1,253}$)([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 
-type FormErrors = Partial<Record<'custom' | 'backup' | 'backupCustom' | 'domain' | 'cacheSize' | 'ownIpv4' | 'ownIpv6', string>>;
+type FormErrors = Partial<
+  Record<'custom' | 'backup' | 'backupCustom' | 'backupMore' | 'domain' | 'cacheSize' | 'ownIpv4' | 'ownIpv6', string>
+>;
 
 const ADDRESS_LIST = 'One or more IP addresses, separated by commas.';
 const ENCRYPTED_URL = 'An address starting https://, tls://, quic:// or sdns://.';
+const ENCRYPTED_URLS = 'Addresses starting https://, tls://, quic:// or sdns://, separated by commas.';
 
 export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records: Record<string, string> } {
   const own = validateDeviceDns(f.devices, data.routerIp);
@@ -150,6 +161,9 @@ export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records
     if (f.provider === 'custom' && !ok(f.custom)) form.custom = message;
     if (f.pair !== 'one') {
       if (f.backup === 'custom' && !ok(f.backupCustom)) form.backupCustom = message;
+      const more = splitList(f.backupMore);
+      if (more.length > MOST_MORE) form.backupMore = `At most ${String(MOST_MORE)} more servers.`;
+      else if (!more.every(ok)) form.backupMore = f.mode === 'static' ? ADDRESS_LIST : ENCRYPTED_URLS;
       if (f.backup !== 'custom' && f.backup === f.provider) {
         form.backup = 'Pick another provider. An outage usually takes down all of one provider’s servers together.';
       }
@@ -173,6 +187,7 @@ export function validate(f: DnsForm, data: DnsData): { form: FormErrors; records
 export function toChanges(f: DnsForm, data: DnsData): Change[] {
   const changes: Change[] = [];
   const p = plan(f);
+  const more = moreServers(f);
   const rf = {
     mode: f.mode,
     provider: f.provider,
@@ -184,6 +199,7 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
       f.backup === 'custom' ? '' : (serverOf({ provider: f.backup, server: f.backupServer, custom: '' })?.name ?? ''),
     backup_custom: f.backupCustom.trim(),
     backup_use: backupUseOf(f.pair),
+    ...(more.length > 0 ? { backup_more: more } : {}),
     // the dnsmasq servers this page added, so it can take them out again
     // (an empty list can't be set: rpcd rejects it, so it's unset below)
     ...(p.dnsmasq.length > 0 ? { managed: p.dnsmasq } : {}),
@@ -193,7 +209,11 @@ export function toChanges(f: DnsForm, data: DnsData): Change[] {
       ? { op: 'set', config: 'milkflint', section: 'dns', values: rf }
       : { op: 'add', config: 'milkflint', type: 'dns', name: 'dns', values: rf },
   );
-  if (p.dnsmasq.length === 0) changes.push({ op: 'unset', config: 'milkflint', section: 'dns', options: ['managed'] });
+  const gone = [
+    ...(p.dnsmasq.length === 0 ? ['managed'] : []),
+    ...(more.length === 0 && data.form.backupMore !== '' ? ['backup_more'] : []),
+  ];
+  if (gone.length > 0) changes.push({ op: 'unset', config: 'milkflint', section: 'dns', options: gone });
 
   if (data.dnsmasq !== undefined) {
     const others = data.servers.filter((s) => !data.managed.includes(s));

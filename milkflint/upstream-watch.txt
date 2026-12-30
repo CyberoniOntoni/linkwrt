@@ -50,6 +50,7 @@ board board-flint4 openwrt/openwrt target/linux/mediatek/dts/mt7988a-glinet-gl-b
 board board-flint2 openwrt/openwrt target/linux/mediatek/dts/mt7986a-glinet-gl-mt6000.dts
 board board-berylax openwrt/openwrt target/linux/mediatek/dts/mt7981b-glinet-gl-mt3000.dts
 board board-beryl7 openwrt/openwrt target/linux/mediatek/dts/mt7987a-glinet-gl-mt3600be.dts
+board board-slate7pro openwrt/openwrt target/linux/mediatek/dts/mt7987a-glinet-gl-be10000.dtsi
 board board-brume2 openwrt/openwrt target/linux/mediatek/dts/mt7981b-glinet-gl-mt2500.dtsi
 board board-brume2-v2 openwrt/openwrt target/linux/mediatek/dts/mt7981b-glinet-gl-mt2500-v2.dts
 board board-airoha-firmware openwrt/openwrt package/firmware/linux-firmware/airoha.mk

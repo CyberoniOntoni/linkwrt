@@ -71,4 +71,28 @@ again; check "and stays off after an upgrade" "off" '@.pairing'
 ucode -L '/usr/libexec/milkflint/*.uc' /tests/test-modem-info.uc || failed=1
 answer=$(ubus call milkflint.modem signal '{"device":"usb0"}' | tr -d '\n\t')
 is "a phone has no mobile network readings" "$answer" '{}'
+
+# ---- the power of the USB port ----
+restart() { answer=$(ubus call milkflint.modem restart_usb | tr -d '\n\t'); }
+again; check "a board that can't cut the power" "false" '@.restart_usb'
+restart; check "it is refused there" "false" '@.ok'
+mkdir -p /tmp/sysinfo /sys/fs/cgroup /sys/bus/platform/devices/11200000.usb /sys/bus/platform/drivers/xhci-mtk
+echo glinet,gl-mt3000 >/tmp/sysinfo/board_name
+driver=/sys/bus/platform/drivers/xhci-mtk
+ln -s $driver /sys/bus/platform/devices/11200000.usb/driver
+again; check "a board that can" "true" '@.restart_usb'
+mount -t tmpfs /dev/sda1 /mnt
+restart; check "a USB disk is in use" "false" '@.ok'
+sleep 1; is "the port keeps its power" "$(cat $driver/unbind 2>/dev/null)" ""
+umount /mnt
+restart; check "the restart starts" "true" '@.ok'
+sleep 1; is "the power is off" "$(cat $driver/unbind)" 11200000.usb
+is "and stays off for some seconds" "$(ls $driver/bind 2>/dev/null)" ""
+is "it leaves the cgroup of rpcd, which procd kills as a whole" "$(cat /sys/fs/cgroup/cgroup.procs)" 0
+ln -s /dev/full $driver/bind
+kill -9 "$(pidof rpcd)"
+sleep 5; rm $driver/bind; sleep 2
+is "without rpcd, and after a failure, it comes back" "$(cat $driver/bind)" 11200000.usb
+ln -s . $driver/11200000.usb; sleep 2; rm $driver/bind; sleep 2
+is "then it is done" "$(ls $driver/bind 2>/dev/null)" ""
 exit "$failed"

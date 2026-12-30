@@ -58,6 +58,12 @@ same('the map, by name', map(chart.nodes, (n) => [ n.name, n.ip, n.devices ]), [
 same('a name given on another address', mesh.chart({ mesh: { ...seen.mesh, behind: { '52:54:00:01:02:02': A } }, names: { '52:54:00:02:02:02': { ip: '192.168.63.2', name: 'loft' }, '52:54:00:01:02:02': { ip: '192.168.1.3', name: null } } }).nodes[0].name, 'loft');
 same('this router is the main one', chart.main, null);
 same('the main router over a cable', mesh.chart({ gateway: '192.168.1.1', arp: { '192.168.1.1': WIRED } }).main, WIRED);
+const GATE = '10:00:00:00:00:02', OTHER = '10:00:00:00:00:03';
+const ap = { gateway: '192.168.1.1', roaming: { '192.168.1.8#x': {}, '192.168.1.9#x': {} }, arp: { '192.168.1.1': GATE, '192.168.1.8': OTHER, '192.168.1.9': WIRED } };
+const hangs = (port) => map(mesh.chart({ ...ap, port }).nodes, (n) => [ n.id, n.via ]);
+same('on an access point the others hang on the main router', hangs({ [GATE]: 1, [OTHER]: 1, [WIRED]: 1 }), [ [ OTHER, GATE ], [ WIRED, GATE ], [ GATE, null ] ]);
+same('but not the one on a port of its own', hangs({ [GATE]: 1, [OTHER]: 2, [WIRED]: 1 }), [ [ OTHER, null ], [ WIRED, GATE ], [ GATE, null ] ]);
+same('and without a table of the bridge, on the main router', hangs({}), [ [ OTHER, GATE ], [ WIRED, GATE ], [ GATE, null ] ]);
 same('the main router over the mesh', mesh.chart({ ...seen, gateway: '192.168.1.3' }).main, A);
 same('the main router as mesh11sd has it', mesh.chart({ mesh: seen.mesh, portal: A }).main, A);
 same('no other routers', mesh.chart({}), { main: null, nodes: [] });

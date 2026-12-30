@@ -25,7 +25,16 @@ import { formatBytes } from '@/lib/format';
 import { errorMessage } from '@/lib/utils';
 import { ago } from '../wifi-scan/model';
 import type { Signal } from './api';
-import { ensureMwan3Running, loadConfigs, loadModem, loadSignal, type ModemData, type ModemDevice, pairIphone } from './api';
+import {
+  ensureMwan3Running,
+  loadConfigs,
+  loadModem,
+  loadSignal,
+  type ModemData,
+  type ModemDevice,
+  pairIphone,
+  restartUsb,
+} from './api';
 import {
   deviceOf,
   draftFor,
@@ -210,10 +219,13 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
   const { data, error, refresh } = usePoll(loadModem, 10_000);
   const [draft, setDraft] = useState<ModemDraft>();
   const [removing, setRemoving] = useState(false);
+  const [askRestart, setAskRestart] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const [refused, setRefused] = useState<string>();
   const close = useCallback(() => {
     setDraft(undefined);
     setRemoving(false);
+    setAskRestart(false);
     setRefused(undefined);
   }, []);
   const onApplied = useCallback(() => {
@@ -237,6 +249,20 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
     try {
       const changes = make(await loadConfigs());
       await apply(changes, failover ? { after: ensureMwan3Running } : undefined);
+    } catch (err) {
+      setRefused(errorMessage(err));
+    }
+  };
+
+  const restart = async (): Promise<void> => {
+    setRefused(undefined);
+    try {
+      await restartUsb();
+      close();
+      setRestarting(true);
+      window.setTimeout(() => {
+        setRestarting(false);
+      }, 60_000);
     } catch (err) {
       setRefused(errorMessage(err));
     }
@@ -289,6 +315,21 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                       >
                         Remove…
                       </Button>
+                      {data.status.restart_usb === true && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || applying || restarting}
+                          onClick={() => {
+                            reset();
+                            setRefused(undefined);
+                            setAskRestart(true);
+                          }}
+                        >
+                          Restart…
+                        </Button>
+                      )}
                     </Row>
                   )}
                   {signal?.reading !== undefined && <MobileNetwork reading={signal.reading} />}
@@ -322,6 +363,11 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
                     );
                   })}
                 </ul>
+              )}
+              {restarting && (
+                <p role="status" className="text-sm">
+                  The USB port is restarting. The modem is usually back within a minute.
+                </p>
               )}
               {live?.clash !== undefined && (
                 <Note tone="warning" icon={<TriangleAlertIcon />} title="Same address range as your own network">
@@ -373,6 +419,28 @@ export function UsbModemCard({ busy = false, onChanged }: { busy?: boolean; onCh
             }}
           />
         )}
+      </Dialog>
+
+      <Dialog open={askRestart} onOpenChange={close}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Restart the USB port?</DialogTitle>
+            <DialogDescription>
+              The router cuts the port’s power for 5 seconds, as if you unplugged the modem. Connections through the modem drop,
+              and a VPN may reconnect. It is usually back within a minute. On an Android phone, you may have to turn on USB
+              tethering again.
+            </DialogDescription>
+          </DialogHeader>
+          {failed !== undefined && <p className="text-sm text-destructive">{failed}</p>}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={close}>
+              Cancel
+            </Button>
+            <Button type="button" variant="destructive" onClick={() => void restart()}>
+              Restart USB port
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
 
       <Dialog

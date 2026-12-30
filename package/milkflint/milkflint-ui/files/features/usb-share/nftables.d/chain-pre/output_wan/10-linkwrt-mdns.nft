@@ -1,0 +1,2 @@
+# avahi says the router's name on every port. That is for the home network, not for the internet.
+udp dport 5353 counter drop comment "LinkWRT: no mDNS to the internet"

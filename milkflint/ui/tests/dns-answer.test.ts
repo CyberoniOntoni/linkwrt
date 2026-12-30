@@ -16,6 +16,7 @@ const form = (over: Partial<DnsForm> = {}): DnsForm => ({
   backup: 'quad9',
   backupServer: '',
   backupCustom: '',
+  backupMore: '',
   cacheOn: true,
   cacheSize: '1000',
   cacheHttps: true,

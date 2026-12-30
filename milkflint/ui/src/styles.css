@@ -319,3 +319,62 @@
     transform: scale(1);
   }
 }
+
+/* Live pictures (components/live-picture): a light runs along each line, a
+   download fills the line of Smart Queue. They stand still while the picture
+   is scrolled out of view. With reduced motion, the lines alone say it. */
+.live-light {
+  stroke-dasharray: 7 93;
+  stroke-dashoffset: 100;
+}
+.live-line {
+  transition: opacity var(--mf-duration-slow);
+}
+.live-lane {
+  container-type: inline-size;
+}
+.live-packet {
+  position: absolute;
+  left: 0;
+  transform: translateX(calc(var(--at) * 100cqw));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-light {
+    animation: live-run 3.4s linear infinite;
+  }
+  .live-light[data-flow='busy'] {
+    animation-duration: 1.5s;
+  }
+  .live-light-back {
+    animation-direction: reverse;
+    animation-delay: -1.2s;
+  }
+  .live-packet {
+    animation: live-pass var(--time) linear infinite;
+    animation-delay: calc(var(--at) * var(--time) * -1);
+  }
+  .live-picture[data-still] :is(.live-light, .live-packet) {
+    animation-play-state: paused;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-light {
+    display: none;
+  }
+}
+@keyframes live-run {
+  from {
+    stroke-dashoffset: 107;
+  }
+  to {
+    stroke-dashoffset: 7;
+  }
+}
+@keyframes live-pass {
+  from {
+    transform: translateX(-4rem);
+  }
+  to {
+    transform: translateX(100cqw);
+  }
+}

@@ -5,6 +5,9 @@
 // opened through UPnP. Opening a port starts from the device, in a side
 // sheet. Saves go through the firewall's apply with rollback, as on the
 // Firewall page; the hit counts come from the running ruleset.
+import type { Scene } from '@/components/live-picture/model';
+import { LivePicture } from '@/components/live-picture/scene';
+import { forwardsScene } from './picture';
 import { DoorOpenIcon, MonitorIcon, RouterIcon } from 'lucide-react';
 import { type ReactElement, useCallback } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -162,6 +165,10 @@ function Answer({
   );
 }
 
+function sceneOf(data: FirewallData, mappings: readonly UpnpMapping[] | undefined): Scene {
+  return forwardsScene(forwardsSummary(data.cfg, data.wanAddress, data.upnp, mappings), (ip) => data.names.byIp.get(ip) ?? ip);
+}
+
 export function PortForwardsPage(): ReactElement {
   const { data, error, loading, reload } = useLoad(loadFirewall);
   const counters = usePoll(
@@ -197,6 +204,7 @@ export function PortForwardsPage(): ReactElement {
           data !== undefined && (
             <>
               <Answer data={data} mappings={mappings.data} actions={actions} />
+              <LivePicture title="What gets in" now={sceneOf(data, mappings.data)} next={sceneOf(data, mappings.data)} />
               <ForwardsTable data={data} counters={counters.data} mappings={mappings.data} actions={actions} />
               <p className="text-sm text-muted-foreground">
                 Rules for what may reach the router and your devices are on the{' '}

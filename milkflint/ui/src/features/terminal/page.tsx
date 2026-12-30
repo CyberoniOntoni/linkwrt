@@ -47,6 +47,21 @@ const KEYS: readonly { name: string; text: string; says?: string; arrow?: true }
   { name: '→', text: 'C', says: 'Right', arrow: true },
 ];
 
+/** All that the terminal still holds, as text. A long line that it shows on two is one line here. */
+function allText(term: Terminal): string {
+  const buffer = term.buffer.active;
+  const lines: string[] = [];
+  for (let y = 0; y < buffer.length; y++) {
+    const line = buffer.getLine(y);
+    if (line === undefined) continue;
+    const next = buffer.getLine(y + 1);
+    const text = line.translateToString(next?.isWrapped !== true);
+    if (line.isWrapped && lines.length > 0) lines.push((lines.pop() ?? '') + text);
+    else lines.push(text);
+  }
+  return lines.join('\n').trimEnd();
+}
+
 function savedTextSize(): number {
   try {
     const saved = Number(localStorage.getItem(TEXT_SIZE));
@@ -78,6 +93,11 @@ function BarButton({ className, title, ...props }: ComponentProps<'button'> & { 
   );
 }
 
+/** The newest lines are at the end. */
+function readingRef(text: HTMLElement | null): void {
+  if (text !== null) text.scrollTop = text.scrollHeight;
+}
+
 export function TerminalPage(): ReactElement {
   const placeRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal>(null);
@@ -95,6 +115,8 @@ export function TerminalPage(): ReactElement {
   const [textSize, setTextSize] = useState(savedTextSize);
   const [font, setFont] = useState(savedFont);
   const [choosing, setChoosing] = useState(false);
+  /** The text as a normal page: a finger cannot select on the terminal's canvas. */
+  const [reading, setReading] = useState<string>();
   /** Counts the shells: a new number opens a new one. */
   const [round, setRound] = useState(0);
 
@@ -237,6 +259,19 @@ export function TerminalPage(): ReactElement {
     saveFont(font);
   }, [font]);
 
+  const askCopy = (): void => {
+    const term = termRef.current;
+    if (term === null) return;
+    if (term.hasSelection()) {
+      copy();
+      return;
+    }
+    // the phone's keyboard would cover half of it
+    term.blur();
+    setChoosing(false);
+    setPasting(false);
+    setReading(allText(term));
+  };
   const paste = (text: string): void => {
     termRef.current?.paste(text);
     termRef.current?.focus();
@@ -286,7 +321,7 @@ export function TerminalPage(): ReactElement {
               <span className="min-w-0 flex-1 truncate px-2 font-mono text-xs text-[var(--term-dim)]">
                 {state === 'open' && title !== '' ? title : STATES[state].text}
               </span>
-              <BarButton title="Copy the selected text (Ctrl+C)" disabled={!selected} onClick={copy}>
+              <BarButton title={selected ? 'Copy the selected text (Ctrl+C)' : 'Select text to copy'} onClick={askCopy}>
                 <CopyIcon />
               </BarButton>
               <BarButton title="Paste (Ctrl+V)" disabled={state !== 'open'} onClick={askPaste}>
@@ -480,6 +515,47 @@ export function TerminalPage(): ReactElement {
                     </BarButton>
                   </div>
                 </form>
+              )}
+              {reading !== undefined && (
+                <section
+                  aria-label="Text of the terminal"
+                  className="absolute inset-0 flex flex-col bg-[var(--term-ground)] transition-opacity duration-200 motion-safe:starting:opacity-0"
+                >
+                  <pre
+                    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard scrolls it
+                    tabIndex={0}
+                    ref={readingRef}
+                    className="min-h-0 flex-1 overflow-auto px-3.5 py-2.5 font-mono break-all whitespace-pre-wrap outline-none select-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--term-cyan)]"
+                    style={{ fontSize: textSize, WebkitTouchCallout: 'default' }}
+                  >
+                    {reading === '' ? 'There is no text yet.' : reading}
+                  </pre>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--term-line)] bg-[var(--term-raised)] py-1.5 pr-1.5 pl-3.5">
+                    <span className="text-xs text-[var(--term-dim)]">Press and hold a word to select text.</span>
+                    <span className="ml-auto flex gap-2">
+                      <BarButton
+                        title="Back to the terminal"
+                        className="px-3"
+                        onClick={() => {
+                          setReading(undefined);
+                        }}
+                      >
+                        Back
+                      </BarButton>
+                      <BarButton
+                        title="Copy all text"
+                        disabled={reading === ''}
+                        className="bg-[var(--term-pink)] px-3 font-medium text-[var(--term-ground)] hover:bg-[var(--term-text)] hover:text-[var(--term-ground)]"
+                        onClick={() => {
+                          copyText(reading);
+                          setReading(undefined);
+                        }}
+                      >
+                        Copy all
+                      </BarButton>
+                    </span>
+                  </div>
+                </section>
               )}
               {pasting && (
                 <form

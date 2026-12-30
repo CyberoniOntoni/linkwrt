@@ -4,6 +4,8 @@
 // server, who goes through it), then who uses it, protection and speed, and
 // the provider's server details from their config file. "What this sets up"
 // says in words what a save will do; the save result says what it did.
+import { LivePicture } from '@/components/live-picture/scene';
+import { vpnScene } from './picture';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -682,6 +684,7 @@ export function VpnClientPage(): ReactElement {
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<string[]>();
   const [details, setDetails] = useState(false);
+  const [dropped, setDropped] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [renameId, setRenameId] = useState<string>();
   const [renameValue, setRenameValue] = useState('');
@@ -901,6 +904,25 @@ export function VpnClientPage(): ReactElement {
                 </div>
               )}
             </Card>
+            {!blank && (
+              <LivePicture
+                title={dropped ? 'If the VPN drops' : 'Which way your devices go'}
+                now={vpnScene(saved, data, dropped || (saved.enabled && conn.tone !== 'ok'))}
+                next={vpnScene(form, data, dropped || (saved.enabled && conn.tone !== 'ok' && !dirty))}
+                action={
+                  <Button
+                    variant={dropped ? 'secondary' : 'outline'}
+                    size="sm"
+                    aria-pressed={dropped}
+                    onClick={() => {
+                      setDropped(!dropped);
+                    }}
+                  >
+                    What if the VPN drops?
+                  </Button>
+                }
+              />
+            )}
             {fix.length > 0 && (
               <Alert variant="warning">
                 <TriangleAlertIcon />

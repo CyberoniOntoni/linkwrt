@@ -1,8 +1,8 @@
 // The IPv6 page: whether IPv6 works now (wan6, the router's address, the
 // prefixes, live every 10 s) and how it's set, then the mode, how devices
 // get their addresses and, under More settings, the local (ULA) prefix.
+import { InfoIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
-import { z } from 'zod';
 import { ApplyStatus } from '@/components/apply-status';
 import { CardHeading } from '@/components/card-heading';
 import { Field } from '@/components/field';
@@ -19,13 +19,14 @@ import { usePoll } from '@/hooks/use-poll';
 import { getInterfaces } from '@/lib/api/network';
 import { bool, type Change, getConfig, str } from '@/lib/api/uci';
 import { href } from '@/lib/router';
-import { call } from '@/lib/ubus';
 import { AskButton, AskPanel } from '@/components/on-request';
 import { useAsk } from '@/lib/presentation';
 import { cn } from '@/lib/utils';
 import { Answer, AnswerCell, ChoiceCards, GoLink } from '@/components/page-kit';
 import { explain } from '@/components/explain';
 import { MoreSettings } from '@/components/more-settings';
+import { Note } from '@/components/note';
+import { lanGivesIpv6, syncIpv6 } from './lan';
 
 const modes = {
   native: { label: 'Native', hint: 'Your provider delegates a prefix, and the router gives each device its own IPv6 address.' },
@@ -71,6 +72,8 @@ interface Ipv6Data {
   wanPppoe: boolean;
   wan6Exists: boolean;
   dhcpWan6Exists: boolean;
+  /** Off for the internet port, but devices still get local addresses, as before LinkWRT 4.0.4. */
+  halfOff: boolean;
 }
 
 async function loadIpv6(): Promise<Ipv6Data> {
@@ -105,6 +108,7 @@ async function loadIpv6(): Promise<Ipv6Data> {
     wanPppoe: str(wan, 'proto') === 'pppoe',
     wan6Exists: wan6 !== undefined,
     dhcpWan6Exists: dhcp.some((s) => s['.name'] === 'wan6'),
+    halfOff: mode === 'off' && lanGivesIpv6(dhcp),
   };
 }
 
@@ -321,7 +325,8 @@ export function Ipv6Page(): ReactElement {
     form !== undefined && form.ula !== '' && !/^f[cd][0-9a-f]{2}:[0-9a-f:]+\/(4[89]|5\d|6[0-4])$/i.test(form.ula)
       ? 'A ULA prefix like fd12:3456:789a::/48.'
       : undefined;
-  const dirty = edit !== undefined && JSON.stringify(edit) !== JSON.stringify(data?.form);
+  const halfOff = data?.halfOff === true && form?.mode === 'off';
+  const dirty = halfOff || (edit !== undefined && JSON.stringify(edit) !== JSON.stringify(data?.form));
   const modeWhy = explain(
     'Native asks your provider for a prefix (DHCPv6-PD) and runs an IPv6 server for your devices. Pass-through relays router adverts, DHCPv6 and neighbor discovery between your provider and your network.',
     ['network.wan6.disabled', 'dhcp.lan.ra', 'dhcp.lan.dhcpv6', 'dhcp.lan.ndp', 'dhcp.wan6'],
@@ -353,6 +358,11 @@ export function Ipv6Page(): ReactElement {
                 />
                 <ChoiceWhy lead="What each mode sets up." why={modeWhy.why} />
               </div>
+              {halfOff && (
+                <Note tone="info" icon={<InfoIcon />} title="Your devices still get local IPv6 addresses">
+                  The internet port doesn’t ask for IPv6, but the router still gives out addresses at home. Save to stop that too.
+                </Note>
+              )}
               {form.mode === 'native' && (
                 <div className="divide-y border-t">
                   <Field
@@ -483,15 +493,7 @@ export function Ipv6Page(): ReactElement {
         onSave={() => {
           if (form !== undefined && data !== undefined) {
             void apply(toChanges(form, data), {
-              after: async () => {
-                const res = await call(
-                  'milkflint.ipv6',
-                  'sync',
-                  {},
-                  z.object({ enabled: z.boolean(), running: z.boolean(), ok: z.boolean(), error: z.string().optional() }),
-                );
-                if (!res.ok) throw new Error(res.error ?? 'Could not start IPv6 on the LAN.');
-              },
+              after: syncIpv6,
             });
           }
         }}

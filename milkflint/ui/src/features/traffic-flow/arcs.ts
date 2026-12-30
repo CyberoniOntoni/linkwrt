@@ -28,6 +28,8 @@ export interface TrafficMapProps {
   paused: boolean;
   onSelectCc: (cc: string | undefined) => void;
   onClearFilters: () => void;
+  /** only the picture: the widget on Home */
+  compact?: boolean | undefined;
 }
 
 /** Where the router is, as [lat, lon]. */

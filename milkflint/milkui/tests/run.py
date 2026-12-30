@@ -408,11 +408,13 @@ def guest(router: Router, apk: Path, following: Path | None, owner: bool) -> Non
     check("when an OpenWrt upgrade takes LinkUI away, LuCI is there", "cgi-bin/luci" in text and luci[0] in (200, 403), f"{text[:200]} {luci[:2]}")
     router.sh("mv /tmp/away/milkui.html /www/; mv /tmp/away/luci-closed.uc /usr/share/milkui/; /etc/init.d/uhttpd restart")
 
-    out = router.sh("apk del milkui 2>&1; echo status $?", seconds=60)
+    check("linkui says its version", re.fullmatch(r"\d+\.\d+\.\d+\S*", router.sh("linkui version").strip()) is not None, router.sh("linkui version"))
+    check("linkui explains its commands", "linkui remove" in router.sh("linkui") and "status 1" in router.sh("linkui nonsense; echo status $?"))
+    out = router.sh("linkui remove -y 2>&1; echo status $?", seconds=60)
     time.sleep(5 * router.slow)
     check("LinkUI can be removed", "status 0" in out and "rror" not in out, out[-800:])
     same("the removal leaves the router as it was", before, router.state(), False)
-    left = router.sh("find / -xdev \\( -name '*milkui*' -o -path /etc/rc.button/BTN_0 \\) ! -path '/proc/*' ! -path '/etc/config/*' ! -path '/etc/milkui*' ! -path '/overlay/*' ! -path '/tmp/*' 2>/dev/null; ps w | grep '[m]ilkui' | grep -v ' ash -c '")
+    left = router.sh("find / -xdev \\( -name '*milkui*' -o -name '*linkui*' -o -path /etc/rc.button/BTN_0 \\) ! -path '/proc/*' ! -path '/etc/config/*' ! -path '/etc/milkui*' ! -path '/overlay/*' ! -path '/tmp/*' 2>/dev/null; ps w | grep '[m]ilkui' | grep -v ' ash -c '")
     check("and nothing of LinkUI but its settings", left == "", left)
     status, _, text = router.web("/")
     check("and LuCI is the start page", "cgi-bin/luci" in text and router.web("/cgi-bin/luci/")[0] in (200, 403), text[:200])
@@ -820,6 +822,11 @@ def works(router: Router, folder: Path) -> None:
                 # OpenWrt has no AmneziaWG: the same phone, with plain WireGuard
                 text = re.sub(rb"^DISGUISE=.*$", b"DISGUISE=", text, flags=re.M)
                 text = re.sub(rb"^.*packets that do not look like.*\n", b"", text, flags=re.M).replace(b"amneziawg", b"wireguard").replace(b" awg ", b" wg ").replace(b"phone awg", b"phone wg")
+            if name == "tailscale":
+                # Multi-WAN is OpenWrt's here, without the repair that our firmware has in mwan3 itself
+                # (110-keep-tailscale-reachable.patch). So LinkUI does not promise these two.
+                text, n = re.subn(rb"^.*(?:share its address|finds the way to a peer).*\n", b"", text, flags=re.M)
+                assert n == 2, "tailscale.sh changed: look at this again"
             router.sh(f"cat >/tmp/vm/features/{name}.sh", build.rename(text))
 
     scripts()

@@ -382,3 +382,8 @@ export function emptyNarrower(
   }
   return undefined;
 }
+
+/** A band's frequencies and the channels to number, for a picture of it. */
+export function bandRuns(band: BandId): Pick<BandPlan, 'runs' | 'marks'> {
+  return plans[band];
+}

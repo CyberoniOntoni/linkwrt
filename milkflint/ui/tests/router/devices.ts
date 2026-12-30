@@ -50,3 +50,24 @@ test('the cable out: it is not online any more', async () => {
   for (let i = 0; i < 10 && (await listed()).includes(MAC.phone); i++) await pause(1000);
   assert.equal((await listed()).includes(MAC.phone), false);
 });
+
+test('Live Traffic has the name that another server at home gave', async (t) => {
+  // the kernel of GitHub's machines has no list of connections to read; every router and the PC have it
+  if (router.sh('[ -e /proc/net/nf_conntrack ] && echo yes || echo no').trim() === 'no') {
+    t.skip('this kernel has no /proc/net/nf_conntrack');
+    return;
+  }
+  // as with a Pi-hole or a Technitium that gives out the addresses: this router has no lease of the laptop
+  router.sh('uci set dhcp.lan.ignore=1; uci commit dhcp; : > /tmp/dhcp.leases; mkdir -p /tmp/milkflint');
+  router.sh('touch /tmp/milkflint/lan-names.json.started');
+  const host = { ips: ['192.168.1.102'], name: 'office-laptop.home.arpa', seen: Math.floor(Date.now() / 1000) };
+  router.sh(`echo '${JSON.stringify({ hosts: { [MAC.laptop]: host } })}' > /tmp/milkflint/lan-names.json`);
+  assert.ok(router.online('laptop'));
+  await pause(6000);
+  const seen = JSON.parse(router.sh('ubus call milkflint.trafficflow snapshot')) as {
+    flows: { srcIp: string; device: string }[];
+  };
+  const flow = seen.flows.find((f) => f.srcIp === '192.168.1.102');
+  assert.ok(flow, 'its connection is there');
+  assert.equal(flow.device, 'office-laptop');
+});

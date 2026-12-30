@@ -10,7 +10,7 @@ src-git telephony https://git.openwrt.org/feed/telephony.git^06feffc2c154993f555
 #src-git oldpackages http://git.openwrt.org/packages.git
 #src-link custom /usr/src/openwrt/custom-feed
 # Burrow multi-provider WireGuard client; pin third-party code for reproducible builds.
-src-git burrow https://github.com/Aladex/burrow.git^45328c376612eabd11a562236526ad64b9ceb7be
+src-git burrow https://github.com/Aladex/burrow.git^70f2e66f61f518872af2ef4cf4205330b9df0ca2
 # Firewall log (luci-app-log-viewer) and its libmaxminddb. Compiled into the
 # image. downloads.openwrt.org has no index for this feed; diffconfig comments
 # it out of apk with CONFIG_FEED_logviewer=m. The package Makefile is at the

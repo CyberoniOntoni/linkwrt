@@ -58,7 +58,7 @@ test('the modem signal is read-only', () => {
   const modem = acl['milkflint-modem'];
   assert.ok(modem);
   assert.equal(modem['read']?.ubus['milkflint.modem']?.includes('signal'), true);
-  assert.deepEqual(modem['write']?.ubus['milkflint.modem'], ['iphone']);
+  assert.deepEqual(modem['write']?.ubus['milkflint.modem'], ['iphone', 'restart_usb']);
 });
 
 const phone: ModemDevice = {

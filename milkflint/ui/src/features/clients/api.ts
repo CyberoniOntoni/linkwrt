@@ -169,12 +169,6 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
     d.ip = n.ip;
     if (isWiredReachable(n)) d.online = true;
   }
-  for (const [mac, h] of Object.entries(hints)) {
-    const d = devices.get(macKey(mac));
-    if (d === undefined) continue;
-    d.name = hintName(h) ?? d.name;
-    d.ip ??= h.ipaddrs?.find((ip) => inAnySubnet(ip, nets));
-  }
   for (const l of leases) {
     const d = get(l.macaddr);
     d.name = l.hostname ?? d.name;
@@ -234,6 +228,14 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
       };
     }
   }
+  // After the Wi-Fi: a device on a VLAN that only passes through this access point is known from there alone
+  for (const [mac, h] of Object.entries(hints)) {
+    const d = devices.get(macKey(mac));
+    if (d === undefined) continue;
+    d.name ??= hintName(h);
+    d.ip ??= h.network === undefined ? h.ipaddrs?.find((ip) => inAnySubnet(ip, nets)) : h.ipaddrs?.[0];
+    if (h.network !== undefined) heardOn.set(d.mac, h.network);
+  }
   for (const host of dhcp.filter((s) => s['.type'] === 'host')) {
     for (const mac of list(host, 'mac')) {
       const d = get(mac);
@@ -254,7 +256,7 @@ export async function loadClients(prev?: ClientsCounters): Promise<{ data: Clien
   }
 
   for (const d of devices.values()) {
-    d.network = d.ip === undefined ? heardOn.get(d.mac) : subnetOf(d.ip, nets)?.name;
+    d.network = (d.ip === undefined ? undefined : subnetOf(d.ip, nets)?.name) ?? heardOn.get(d.mac);
   }
 
   const onlineMacs = [...devices.values()].filter((d) => d.online).map((d) => d.mac);

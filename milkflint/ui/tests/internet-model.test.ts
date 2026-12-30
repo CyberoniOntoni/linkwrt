@@ -398,3 +398,32 @@ test('the WAN port’s negotiated speed, including the port under PPPoE or a VLA
   assert.equal(wanLink({ up: false, device: 'eth1' }, { eth1: { carrier: false } }).wedged, false);
   assert.equal(wanLink({ up: true, device: 'eth1' }, {}).wedged, false, 'a missing device list is not a wedge');
 });
+
+test('IPv6 off is off for the devices at home too, and on gives it back', () => {
+  const lan = (more: Record<string, string | string[]>): Section[] => [
+    { '.name': 'lan', '.type': 'dhcp', interface: 'lan', ...more } satisfies Section,
+  ];
+  const dhcpOf = (changes: Change[]): unknown[] =>
+    changes.flatMap((c) =>
+      c.config === 'dhcp' ? [c.op === 'set' ? [c.section, c.values] : [c.op, 'section' in c ? c.section : '']] : [],
+    );
+  const off = { ra: 'disabled', dhcpv6: 'disabled', ndp: 'disabled' };
+  const on = form({ ipv6: true, wan6Exists: true, dhcp: lan({ ra: 'server', dhcpv6: 'server' }) });
+  assert.deepEqual(dhcpOf(toChanges({ ...on, ipv6: false }, on)), [['lan', off]]);
+  assert.deepEqual(dhcpOf(toChanges(on, on)), []);
+  // Pass-through has a second end
+  const relay = { ...on, dhcp: [...lan({ ra: 'relay' }), { '.name': 'wan6', '.type': 'dhcp' } as Section] };
+  assert.deepEqual(dhcpOf(toChanges({ ...relay, ipv6: false }, relay)), [
+    ['lan', off],
+    ['delete', 'wan6'],
+  ]);
+  const without = { ...on, ipv6: false, dhcp: lan(off) };
+  assert.deepEqual(dhcpOf(toChanges({ ...without, ipv6: true }, without)), [
+    ['lan', { ra: 'server', dhcpv6: 'server', ndp: 'disabled' }],
+  ]);
+  // SLAAC only stays SLAAC only
+  const slaac = { ...without, dhcp: lan({ ...off, ra_flags: ['none'] }) };
+  assert.deepEqual(dhcpOf(toChanges({ ...slaac, ipv6: true }, slaac)), [
+    ['lan', { ra: 'server', dhcpv6: 'disabled', ndp: 'disabled' }],
+  ]);
+});

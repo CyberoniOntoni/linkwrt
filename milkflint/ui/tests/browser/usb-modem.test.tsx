@@ -16,8 +16,17 @@ interface Router {
   running: boolean;
   staged: unknown[];
   controls: unknown[];
+  restart: Obj | Promise<Obj>;
 }
-const router = vi.hoisted((): Router => ({ status: {}, configs: {}, interfaces: [], running: false, staged: [], controls: [] }));
+const router = vi.hoisted((): Router => ({
+  status: {},
+  configs: {},
+  interfaces: [],
+  running: false,
+  staged: [],
+  controls: [],
+  restart: {},
+}));
 
 vi.mock('@/lib/ubus', async (importOriginal) => {
   const real = await importOriginal<typeof Ubus>();
@@ -35,6 +44,9 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
             router.controls.push(params['on'] === true ? 'pair' : 'unpair');
             router.status = { ...router.status, pairing: params['on'] === true ? 'on' : 'off' };
             return { ok: true };
+          case 'milkflint.modem restart_usb':
+            router.controls.push('restart');
+            return router.restart;
           case 'uci get':
             return { values: router.configs[String(params['config'])] ?? {} };
           case 'network.interface dump':
@@ -50,7 +62,9 @@ vi.mock('@/lib/ubus', async (importOriginal) => {
             throw new real.UbusError(object, method, real.UbusStatus.methodNotFound);
         }
       };
-      return Promise.resolve().then(() => schema.parse(reply()));
+      return Promise.resolve()
+        .then(reply)
+        .then((v) => schema.parse(v));
     },
   };
 });
@@ -288,4 +302,48 @@ test('an iPhone: the router pairs with it only after a tap, and says what to do 
   await screen.getByRole('button', { name: 'Stop using iPhones' }).click();
   await expect.element(screen.getByRole('button', { name: 'Use this iPhone' })).toBeVisible();
   expect(router.controls).toEqual(['pair', 'unpair']);
+});
+
+const saved = { modem: { '.type': 'interface', '.name': 'modem', proto: 'dhcp', device: 'usb0', metric: '20' } };
+
+test('a modem that hangs can be restarted, also when it is gone from the port', async () => {
+  router.configs['network'] = saved;
+  router.status = { ...router.status, devices: [], restart_usb: true };
+  router.restart = { ok: false, error: 'A USB disk is in use.' };
+  const screen = await card();
+  await screen.getByRole('button', { name: 'Restart…' }).click();
+  await expect.element(screen.getByText(/Connections through the modem drop/)).toBeVisible();
+  await expect.element(screen.getByText(/Android phone/)).toBeVisible();
+  expect(router.controls).toEqual([]);
+  await screen.getByRole('button', { name: 'Restart USB port' }).click();
+  await expect.element(screen.getByText('A USB disk is in use.')).toBeVisible();
+  router.restart = { ok: true };
+  await screen.getByRole('button', { name: 'Restart USB port' }).click();
+  await expect.element(screen.getByText(/The USB port is restarting/)).toBeVisible();
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('button', { name: 'Restart…' })).toBeDisabled();
+});
+
+test('a restart that failed after Cancel is not in the next question', async () => {
+  router.configs['network'] = saved;
+  router.status = { ...router.status, restart_usb: true };
+  const answer = Promise.withResolvers<Obj>();
+  router.restart = answer.promise;
+  const screen = await card();
+  await screen.getByRole('button', { name: 'Restart…' }).click();
+  await screen.getByRole('button', { name: 'Restart USB port' }).click();
+  await screen.getByRole('button', { name: 'Cancel' }).click();
+  answer.resolve({ ok: false, error: 'A USB disk is in use.' });
+  await new Promise((done) => setTimeout(done, 100));
+  await screen.getByRole('button', { name: 'Restart…' }).click();
+  await expect.element(screen.getByRole('dialog')).toBeVisible();
+  await expect.element(screen.getByText('A USB disk is in use.')).not.toBeInTheDocument();
+});
+
+test('no restart on a router that can’t cut the power of the port', async () => {
+  router.configs['network'] = saved;
+  router.status = { ...router.status, restart_usb: false };
+  const screen = await card();
+  await expect.element(screen.getByRole('button', { name: 'Remove…' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Restart…' })).not.toBeInTheDocument();
 });

@@ -78,8 +78,12 @@ if [ -z "$(uci -q get milkflint.defaults.stealth_ipv6)" ]; then
 	done
 	if [ -z "$ping" ]; then
 		for rule in $(uci -q show firewall | sed -n "s/^firewall\.\([^.]*\)\.name='Allow-ICMPv6-[A-Za-z]*'$/\1/p"); do
+			# only for pings, as OpenWrt's rule for what is forwarded is since December 2026: off, because
 			# no types left would mean every type
-			[ "$(uci -q get "firewall.$rule.icmp_type")" = echo-request ] && continue
+			[ "$(uci -q get "firewall.$rule.icmp_type")" = echo-request ] && {
+				uci set "firewall.$rule.enabled=0"
+				continue
+			}
 			uci -q del_list "firewall.$rule.icmp_type=echo-request"
 		done
 	fi
@@ -91,8 +95,46 @@ if [ -z "$(uci -q get milkflint.defaults.stealth_ipv6)" ]; then
 	UCI
 fi
 
+# The settings of an older version have one limit for all IPv6 control messages, so a flood of
+# them from the internet also ended the IPv6 connection. OpenWrt has the ones that keep it up in
+# rules of their own, without a limit: add those, and leave the old rules as they are. Not where
+# the old rule is gone or off. A new install has them already. Once, like ping_off.
+if [ -z "$(uci -q get milkflint.defaults.icmpv6_nd)" ]; then
+	has() { uci -q show firewall | grep -q "\.name='$1'$"; }
+	old=$(uci -q show firewall | sed -n "s/^firewall\.\([^.]*\)\.name='Allow-ICMPv6-Input'$/\1/p" | head -n 1)
+	if [ -n "$old" ] && [ "$(uci -q get "firewall.$old.enabled")" != 0 ]; then
+		has Allow-ICMPv6-ND || uci -q batch <<-UCI
+			add firewall rule
+			set firewall.@rule[-1].name='Allow-ICMPv6-ND'
+			set firewall.@rule[-1].src='wan'
+			set firewall.@rule[-1].proto='icmp'
+			add_list firewall.@rule[-1].icmp_type='router-solicitation'
+			add_list firewall.@rule[-1].icmp_type='neighbour-solicitation'
+			add_list firewall.@rule[-1].icmp_type='neighbour-advertisement'
+			set firewall.@rule[-1].family='ipv6'
+			set firewall.@rule[-1].target='ACCEPT'
+		UCI
+		has Allow-ICMPv6-RA || uci -q batch <<-UCI
+			add firewall rule
+			set firewall.@rule[-1].name='Allow-ICMPv6-RA'
+			set firewall.@rule[-1].src='wan'
+			set firewall.@rule[-1].proto='icmp'
+			set firewall.@rule[-1].src_ip='fe80::/10'
+			add_list firewall.@rule[-1].icmp_type='router-advertisement'
+			set firewall.@rule[-1].family='ipv6'
+			set firewall.@rule[-1].target='ACCEPT'
+		UCI
+	fi
+	uci -q commit firewall
+	uci -q batch <<-UCI
+		set milkflint.defaults=defaults
+		set milkflint.defaults.icmpv6_nd='1'
+		commit milkflint
+	UCI
+fi
+
 # SYN flood protection accepts 200 new connections a second to the router,
-# and 400 at once, instead of fw4's 25 and 50. fw4 counts them together.
+# and 400 at once, instead of fw4's 25 and 50. fw4 counts them for each interface.
 # Traffic through the router to the internet is not counted. Past the
 # limit, the kernel's SYN cookies still guard the router. Only where no
 # rate is set: one chosen on the Firewall page stays. Once, like ping_off.
@@ -273,4 +315,12 @@ if { [ "$board" = glinet,gl-mt6000 ] || [ "$board" = glinet,gl-mt3000 ]; } && [ 
 		commit milkflint
 	UCI
 fi
+
+# rpcbind is only for NFS, and listens on port 111. Without a folder in /etc/exports nobody uses it.
+if [ -x /etc/init.d/rpcbind ] && ! grep -q '^[^#[:space:]]' /etc/exports 2>/dev/null; then
+	/etc/init.d/rpcbind disable
+	[ -x /etc/init.d/nfsd ] && /etc/init.d/nfsd disable
+fi
+# avahi says the router's name, but not its processor and system
+[ -f /etc/avahi/avahi-daemon.conf ] && sed -i 's/^publish-hinfo=yes/publish-hinfo=no/' /etc/avahi/avahi-daemon.conf
 exit 0

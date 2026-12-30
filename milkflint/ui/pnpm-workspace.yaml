@@ -39,3 +39,10 @@ peerDependencyRules:
 # `pnpm add` writes exact versions.
 saveExact: true
 savePrefix: ''
+
+# Tools that other tools bring along, with a known hole in the version they ask for. None of them is
+# in the pages on a router. Delete a line when its parent asks for the fixed version by itself.
+overrides:
+  cross-spawn@7: 7.1.2
+  minimatch@10: 11.0.19
+  minimatch@11: 11.0.19

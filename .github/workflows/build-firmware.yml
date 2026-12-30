@@ -148,6 +148,10 @@ jobs:
             git -C feeds/packages apply --check "$patch"
             git -C feeds/packages apply "$patch"
           done
+          for patch in "$GITHUB_WORKSPACE"/package/milkflint/patches/feeds-packages/tailscale/*.patch; do
+            git -C feeds/packages apply --check "$patch"
+            git -C feeds/packages apply "$patch"
+          done
           # luci-app-log-viewer is a package Makefile at the feed root. The
           # feed scan only accepts a Makefile inside a package directory, and
           # a root Makefile aborts the logviewer index, so defconfig drops it.

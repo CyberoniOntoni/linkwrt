@@ -53,6 +53,8 @@ WORDS = [
 ]
 # Only for the firmware, or only for the display of the Flint 4.
 WITHOUT = {("features", "lcd-setup"), ("features", "apk-pins"), ("features", "startup", "init")}
+# A rule for the firewall that no page switches: it stays out of a router that is not ours.
+NO_RULE = {"10-linkwrt-mdns.nft"}
 # Files of a feature that act by themselves: each is looked at before it goes on someone's router.
 ACTS = ("init", "uci-defaults", "uci-defaults-migrate", "uci-defaults-upgrade", "preinit", "upgrade.sh", "apk-hook")
 DEPENDS = """luci-base rpcd rpcd-mod-file rpcd-mod-iwinfo rpcd-mod-luci rpcd-mod-rpcsys rpcd-mod-ucode cgi-io
@@ -188,10 +190,11 @@ def lay_out(work: Path, dist: Path, address: str, public_key: str) -> Path:
             put(file, root / f"www/licenses/{name}" / file.name)
         for kind, target in (("nftables.d", "usr/share/nftables.d"), ("hotplug.d", "etc/hotplug.d"), ("rc.button", "etc/rc.button")):
             for file in (folder / kind).rglob("*"):
-                if file.is_file():
+                if file.is_file() and file.name not in NO_RULE:
                     put(file, root / target / file.relative_to(folder / kind))
     put(own / "start-page", root / "usr/libexec/milkui/start-page", 0o755)
     put(own / "older-ucode.uc", root / "usr/libexec/milkui/older-ucode.uc", 0o755)
+    put(own / "linkui", root / "usr/bin/linkui", 0o755)
     for_older_ucode([root / "usr", root / "www/cgi-bin"], "/usr/libexec/milkui")
     put(own / "line-again", root / "etc/hotplug.d/iface/17-milkui-mwan3")
     put(own / "luci-closed.uc", root / "usr/share/milkui/luci-closed.uc")
@@ -233,7 +236,7 @@ def problems(root: Path) -> list[str]:
         if name.startswith("etc/uci-defaults/") and name != "etc/uci-defaults/90-milkui":
             out.append(f"{name}: only first-start may act at the first start")
         # the switch on the side: no router of OpenWrt has a BTN_0 there, and it acts only when the page gave it a job
-        if data[:2] == b"#!" and name != "etc/rc.button/BTN_0" and not name.startswith(("etc/uci-defaults/", "etc/hotplug.d/", "usr/libexec/", "etc/init.d/", "www/cgi-bin/", "lib/apk/commit_hooks.d/")):
+        if data[:2] == b"#!" and name not in ("etc/rc.button/BTN_0", "usr/bin/linkui") and not name.startswith(("etc/uci-defaults/", "etc/hotplug.d/", "usr/libexec/", "etc/init.d/", "www/cgi-bin/", "lib/apk/commit_hooks.d/")):
             out.append(f"{name}: a script in an unusual place")
     for name in ("www/index.html", "www/cgi-bin/luci"):
         if (root / name).exists():

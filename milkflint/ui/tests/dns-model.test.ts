@@ -17,6 +17,7 @@ const form = (over: Partial<DnsForm> = {}): DnsForm => ({
   backup: 'quad9',
   backupServer: '',
   backupCustom: '',
+  backupMore: '',
   cacheOn: true,
   cacheSize: '1000',
   cacheHttps: true,
@@ -333,4 +334,31 @@ test('a DNS server on another network of the router gets one rule for port 53, a
     rule(form(), { serverRule: saved }).map((c) => c.op),
     ['delete'],
   );
+});
+
+test('more backups come after the first one, in their order, and go when the field is empty', () => {
+  const plain = toChanges(form({ mode: 'static', pair: 'fallback', backupMore: '192.168.1.3, 9.9.9.10 192.168.1.3' }), data());
+  const servers = set(plain, 'dhcp', 'cfg01')['server'];
+  assert.ok(Array.isArray(servers));
+  assert.deepEqual(servers.slice(-2), ['192.168.1.3', '9.9.9.10']);
+  assert.deepEqual(set(plain, 'milkflint', 'dns')['managed'], servers);
+  const more = 'https://a.example/dns-query tls://b.example';
+  assert.deepEqual(
+    plan(form({ mode: 'encrypted', pair: 'fallback', backupMore: more })).proxy?.fallback.slice(1),
+    more.split(' '),
+  );
+  assert.equal(plan(form({ mode: 'encrypted', pair: 'parallel', backupMore: more })).proxy?.upstream.length, 4);
+  assert.deepEqual(plan(form({ mode: 'encrypted', pair: 'one', backupMore: more })).proxy?.fallback, []);
+  const had = { ...data(), form: form({ mode: 'static', pair: 'fallback', backupMore: '9.9.9.10' }) };
+  assert.ok(
+    toChanges(form({ mode: 'static', pair: 'fallback' }), had).some(
+      (c) => c.op === 'unset' && c.config === 'milkflint' && c.options.includes('backup_more'),
+    ),
+  );
+  const errorOf = (over: Partial<DnsForm>): string | undefined =>
+    validate(form({ pair: 'fallback', ...over }), data()).form.backupMore;
+  assert.equal(errorOf({ mode: 'static', backupMore: '' }), undefined);
+  assert.notEqual(errorOf({ mode: 'static', backupMore: '1.1.1.1, dns.example' }), undefined);
+  assert.notEqual(errorOf({ mode: 'encrypted', backupMore: '1.1.1.1' }), undefined);
+  assert.notEqual(errorOf({ mode: 'static', backupMore: '1.1.1.1 1.1.1.2 1.1.1.3 1.1.1.4 1.1.1.5 1.1.1.6 1.1.1.7' }), undefined);
 });

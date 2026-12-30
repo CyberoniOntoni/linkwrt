@@ -12,6 +12,7 @@
 import { access, mkdir, open, popen, readfile, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
 import { connect } from 'ubus';
+import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 import * as geo from '/usr/libexec/milkflint/geo.uc';
 import { query as own_log } from '/usr/libexec/milkflint/firewall-log.uc';
 
@@ -28,7 +29,7 @@ try {
 	nl80211 = require('nl80211');
 }
 catch (e) {
-	// Without ucode-mod-nl80211, Wi-Fi band attribution falls back to 5g.
+	// Without ucode-mod-nl80211, the band comes from what hostapd says.
 }
 const MAX_CT_LINES = 16000;
 const MAX_GEO_BATCH = 200;
@@ -471,6 +472,10 @@ function read_sqm(wan_dev) {
 	};
 }
 
+function band_of(mhz) {
+	return mhz >= 5900 ? '6g' : mhz >= 4900 ? '5g' : mhz > 0 ? '2g' : null;
+}
+
 function read_wifi_bands() {
 	const out = {};
 	if (!nl80211)
@@ -480,10 +485,9 @@ function read_wifi_bands() {
 		for (let i in nl80211.request(nc.NL80211_CMD_GET_INTERFACE, nc.NLM_F_DUMP) ?? []) {
 			if (!i?.ifname)
 				continue;
-			const freq = num(i.wiphy_freq);
-			if (freq >= 5900) out[i.ifname] = '6g';
-			else if (freq >= 4900) out[i.ifname] = '5g';
-			else if (freq > 0) out[i.ifname] = '2g';
+			const band = band_of(num(i.wiphy_freq));
+			if (band)
+				out[i.ifname] = band;
 		}
 	}
 	catch (e) {}
@@ -495,7 +499,9 @@ function read_clients(bus) {
 	const now = monotonic();
 	if (clients_cache && now - clients_cache.at < CLIENTS_TTL)
 		return clients_cache.by_ip;
-	const by_ip = {}, by_mac = {}, mac_band = {}, names = {};
+	const by_ip = {}, by_mac = {}, mac_band = {};
+	// a DHCP or DNS server of the owner can have the names; one that this router has goes first
+	const names = lan.short_names(lan.look(lan.is_ap()));
 	// Read band frequencies via nl80211 (never call ubus 'iwinfo' from inside
 	// rpcd: rpcd-mod-iwinfo shares the single-threaded rpcd event loop and a
 	// synchronous self-call deadlocks the entire admin panel).
@@ -503,9 +509,11 @@ function read_clients(bus) {
 	// Wi-Fi stations via hostapd.* get_clients (separate daemon from rpcd).
 	// (list('hostapd.*') would give what they can do, not their names)
 	for (let obj in filter(bus?.list() ?? [], (name) => index(name, 'hostapd.') == 0)) {
-		const band = if_bands[substr(obj, 8)] ?? '5g';
-		for (let mac in bus?.call(obj, 'get_clients', {})?.clients ?? {})
-			mac_band[lc(mac)] = band;
+		const said = bus?.call(obj, 'get_clients', {});
+		const band = if_bands[substr(obj, 8)] ?? band_of(num(said?.freq)) ?? '5g';
+		// a device with more than one link is on several bands at once (MLO)
+		for (let mac, c in said?.clients ?? {})
+			mac_band[lc(mac)] = length(c?.links ?? []) > 1 ? 'mlo' : band;
 	}
 
 	const add = (ip, mac) => {

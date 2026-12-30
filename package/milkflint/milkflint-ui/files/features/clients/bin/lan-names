@@ -1,10 +1,14 @@
 #!/usr/bin/ucode
-// Looks for the devices on the main router's network, in access point mode (ui
+// Looks for the devices of a home network where another machine has the names: in access
+// point mode, and for a router with a DHCP or DNS server of its owner (ui
 // feature "clients"). The plugin starts it when a page with devices is open, at
 // most once in five minutes. An empty packet to each address makes the kernel
 // ask who has it; the answers are in its neighbour table, where the pages read
 // them. Then it asks the DNS server of the LAN for their names, directly:
 // dnsmasq answers such a question about a home address by itself, with "no name".
+// A guest network or another VLAN passes through here without an address of this
+// router. There it hears who asks for an address, and then asks the network of
+// those that it heard, without having an address.
 'use strict';
 
 import { mkdir, open, readfile, rename, writefile } from 'fs';
@@ -12,6 +16,7 @@ import { connect } from 'ubus';
 import * as resolv from 'resolv';
 import * as rtnl from 'rtnl';
 import * as socket from 'socket';
+import { cursor } from 'uci';
 import * as n from '/usr/libexec/milkflint/lan-names.uc';
 
 // the kernel holds a limited number of open questions
@@ -19,26 +24,99 @@ const AT_ONCE = 64;
 
 mkdir('/tmp/milkflint');
 const lock = open(`${n.STATE}.lock`, 'w');
-if (!lock?.lock('xn') || !n.is_ap())
+const uci = cursor();
+const ap = n.is_ap();
+const at_home = ap ? [] : n.home_dns(uci);
+if (!lock?.lock('xn') || (!ap && !length(at_home) && !n.dhcp_off(uci)))
 	exit(0);
 
 const bus = connect();
 const st = bus?.call('network.interface.lan', 'status', {});
+const dump = bus?.call('network.interface', 'dump', {})?.interface;
 bus?.disconnect();
 const own = st?.['ipv4-address']?.[0];
 const dev = st?.l3_device;
 if (st?.up != true || own == null || dev == null)
 	exit(0);
 
+// a router has an address in each of its networks, and must not listen on the internet port
+const others = ap ? n.other_networks(dump, dev) : {};
+const ETH_ARP = 0x0608; // ETH_P_ARP in network order
+const ear = length(others) ? socket.create(socket.AF_PACKET, socket.SOCK_RAW | socket.SOCK_NONBLOCK, ETH_ARP) : null;
+const heard = {}, network = {};
+// at most this many, whatever a device there sends
+const MOST = 512;
+
+function hear(ms) {
+	if (!ear) {
+		sleep(ms);
+		return;
+	}
+	for (let left = ms; left > 0; left -= 100) {
+		sleep(100);
+		for (let i = 0; i < 200; i++) {
+			const from = {};
+			const frame = ear.recv(64, 0, from);
+			if (!frame)
+				break;
+			const who = others[from.interface] ? n.arp_sender(frame) : null;
+			if (!who || n.is_device(who.mac, who.ip, own.address, own.mask) || (!heard[who.mac] && length(heard) >= MOST))
+				continue;
+			heard[who.mac] ??= {};
+			heard[who.mac][who.ip] = from.interface;
+			network[who.mac] = others[from.interface];
+		}
+	}
+}
+
 const sock = socket.create(socket.AF_INET, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK);
 const all = n.addresses(own.address, own.mask);
 for (let i = 0; sock && i < length(all); i += AT_ONCE) {
 	for (let ip in slice(all, i, i + AT_ONCE))
 		sock.send('', 0, { address: ip, port: 9 });
-	sleep(1200);
+	hear(1200);
 }
 sock?.close();
-sleep(1500);
+hear(1500);
+
+let before;
+try {
+	before = json(readfile(n.STATE) ?? 'null')?.hosts;
+}
+catch (e) {
+	before = null;
+}
+
+if (ear) {
+	hear(4000);
+	const asked = {};
+	const ask = (ifname, ip) => {
+		const part = `${ifname} ${join('.', slice(split(ip, '.'), 0, 3))}`;
+		if (asked[part] || length(asked) >= 16)
+			return;
+		asked[part] = true;
+		const mac = trim(readfile(`/sys/class/net/${ifname}/address`) ?? '');
+		const all = n.addresses(ip, 24);
+		for (let i = 0; i < length(all); i += AT_ONCE) {
+			for (let to in slice(all, i, i + AT_ONCE)) {
+				const frame = n.arp_question(mac, to);
+				if (frame)
+					ear.send(frame, 0, { family: socket.AF_PACKET, interface: ifname, protocol: ETH_ARP, address: 'ff:ff:ff:ff:ff:ff' });
+			}
+			hear(400);
+		}
+	};
+	for (let mac in keys(heard))
+		for (let ip, ifname in { ...heard[mac] })
+			ask(ifname, ip);
+	// a quiet network: what it had the last time
+	for (let mac, h in before ?? {})
+		for (let ifname, name in others)
+			if (h?.network == name && h.ips?.[0])
+				ask(ifname, h.ips[0]);
+	hear(1500);
+	ear.close();
+}
 
 const found = {}, wanted = {};
 for (let e in rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { family: rtnl.const.AF_INET }) ?? []) {
@@ -53,11 +131,36 @@ for (let e in rtnl.request(rtnl.const.RTM_GETNEIGH, rtnl.const.NLM_F_DUMP, { fam
 	wanted[n.reverse_name(e.dst)] = [ mac, e.dst ];
 }
 
+for (let mac, ips in heard)
+	for (let ip in ips) {
+		// the same address can be in two networks: a name is asked for the first
+		found[mac] ??= {};
+		found[mac][ip] ??= null;
+		wanted[n.reverse_name(ip)] ??= [ mac, ip ];
+	}
+
 let gateway = null;
 for (let r in st.route ?? [])
 	if (r.target == '0.0.0.0' && r.mask == 0)
 		gateway ??= r.nexthop;
-for (let server in n.servers(st['dns-server'], gateway)) {
+let servers = ap ? n.servers(st['dns-server'], gateway) : at_home;
+// Nothing in the settings says where the names are. The DHCP server of the owner is one of the
+// devices and mostly answers DNS too, so each is asked for the name of its own address.
+if (!length(servers))
+	for (let q, who in wanted) {
+		let a;
+		try {
+			a = resolv.query([ q ], { type: [ 'PTR' ], nameserver: [ who[1] ], timeout: 500, retries: 1 })?.[q];
+		}
+		catch (e) {
+			// it has no DNS server
+		}
+		if (a && a.rcode != 'TIMEOUT' && a.rcode != 'REFUSED')
+			push(servers, who[1]);
+		if (length(servers) >= 3)
+			break;
+	}
+for (let server in servers) {
 	const names = filter(keys(wanted), (q) => found[wanted[q][0]][wanted[q][1]] == null);
 	for (let i = 0; i < length(names); i += AT_ONCE) {
 		let answers;
@@ -73,12 +176,5 @@ for (let server in n.servers(st['dns-server'], gateway)) {
 	}
 }
 
-let before;
-try {
-	before = json(readfile(n.STATE) ?? 'null')?.hosts;
-}
-catch (e) {
-	before = null;
-}
-if (writefile(`${n.STATE}.tmp`, sprintf('%J', { hosts: n.merge(before, found, time()) })) != null)
+if (writefile(`${n.STATE}.tmp`, sprintf('%J', { hosts: n.merge(before, found, time(), network) })) != null)
 	rename(`${n.STATE}.tmp`, n.STATE);

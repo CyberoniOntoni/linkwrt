@@ -237,12 +237,14 @@ export function ruleset(c, z, uid) {
 		`\t\tmeta skuid ${uid} meta mark set meta mark & 0x0fffffff | ${VPN_MARK} counter comment "LinkWRT: VPN DNS lookups go out through the tunnel"\n` +
 		'\t}\n' +
 		'\tchain check_dns {\n' +
-		'\t\ttype filter hook output priority mangle + 1; policy accept;\n' +
+		'\t\ttype filter hook output priority mangle - 1; policy accept;\n' +
 		`\t\tmeta skuid != ${uid} return\n` +
 		'\t\tmeta l4proto { tcp, udp } th dport 53 ip daddr 127.0.0.1 return\n' +
 		'\t\tmeta l4proto { tcp, udp } th dport 53 fib daddr type local drop\n' +
 		'\t\tmeta l4proto { tcp, udp } th dport 53 oifname @home return\n' +
 		'\t\tmeta l4proto { tcp, udp } th dport 53 oifname != "wg_out" drop\n' +
+		// Multi-WAN's mark for "not over a line": with another one the route is looked up again, without the port.
+		`\t\tmeta l4proto { tcp, udp } th dport 53 meta mark set meta mark | ${+c.get('mwan3', 'globals', 'mmx_mask') || 0x3f00}\n` +
 		'\t}\n' +
 		'}\n';
 };

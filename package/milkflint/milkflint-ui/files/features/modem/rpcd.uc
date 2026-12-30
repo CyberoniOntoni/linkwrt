@@ -1,6 +1,6 @@
 // rpcd plugin for "modem": the USB modems and tethered phones that are
-// connected now. It only reads sysfs. The pages write network, firewall, and
-// mwan3 through uci, as for every other connection.
+// connected now, and the power of their port. The pages write network, firewall,
+// and mwan3 through uci, as for every other connection.
 'use strict';
 
 import { chmod, glob, lsdir, mkdir, readfile, readlink, stat } from 'fs';
@@ -82,6 +82,21 @@ function set_pairing(on) {
 	return system(on ? `${PAIRING} enable && ${PAIRING} start` : `${PAIRING} stop; ${PAIRING} disable`) == 0;
 }
 
+// The USB controller that cuts the power of the port when its driver lets it go. A board
+// has it in its own file once that was measured: on others the port can keep its power.
+function usb_power() {
+	const board = trim(readfile('/tmp/sysinfo/board_name') ?? '');
+	return json(readfile(`/usr/share/milkflint/boards/${board}.json`) ?? '{}').usb_power;
+}
+
+// It does not end before the port has its power again. When rpcd stops, procd kills all
+// that is in its cgroup, so this leaves it first.
+const RESTART = `cd /sys/bus/platform/devices/$0/driver || exit
+echo 0 > /sys/fs/cgroup/cgroup.procs
+echo $0 > unbind
+sleep 5
+until [ -e $0 ]; do echo $0 > bind; sleep 1; done`;
+
 return {
 	'milkflint.modem': {
 		signal: {
@@ -94,6 +109,7 @@ return {
 			call: function() {
 				return {
 					devices: devices(),
+					restart_usb: usb_power() != null,
 					iphone: iphone(),
 					pairing: pairing(),
 					dialers: {
@@ -109,6 +125,17 @@ return {
 				if (pairing() == 'missing')
 					return { ok: false, error: 'This router has no support for an iPhone.' };
 				return set_pairing(req.args.on == true) ? { ok: true } : { ok: false, error: 'The pairing service did not start.' };
+			}
+		},
+		restart_usb: {
+			call: function() {
+				const port = usb_power();
+				if (!port)
+					return { ok: false, error: 'This router can’t cut the power of its USB port.' };
+				if (match(readfile('/proc/mounts'), /\n\/dev\/sd/))
+					return { ok: false, error: 'A USB disk is in use. Eject it on the USB Sharing page first.' };
+				system(`sh -c '${RESTART}' ${port} </dev/null >/dev/null 2>&1 &`);
+				return { ok: true };
 			}
 		}
 	}

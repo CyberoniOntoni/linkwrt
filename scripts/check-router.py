@@ -53,8 +53,9 @@ def profile(makefile: str, device: str) -> set[str] | None:
     m = re.search(rf"^define Device/{re.escape(device)}\n(.*?)\nendef$", makefile, re.S | re.M)
     if m is None:
         return None
+    shared = [profile(makefile, name) or set() for name in re.findall(r"\$\(call Device/([\w-]+)\)", m[1])]
     names = re.search(r"DEVICE_PACKAGES := ((?:.*\\\n)*.*)", m[1])
-    return {n for n in (names[1].replace("\\", " ").split() if names else []) if not n.startswith("-")}
+    return set().union(*shared) | {n for n in (names[1].replace("\\", " ").split() if names else []) if not n.startswith("-")}
 
 
 def package_problems(router: dict, names: set[str], where: str) -> list[str]:

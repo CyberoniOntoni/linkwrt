@@ -15,6 +15,7 @@
 
 import { lsdir, mkdir, open, readfile, readlink, rename, rmdir, stat, unlink, writefile } from 'fs';
 import { cursor } from 'uci';
+import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 
 let rtnl = null, nl80211 = null;
 try {
@@ -285,6 +286,10 @@ function lease_name(ip) {
 		if (f[2] == ip && f[3] && f[3] != '*' && valid_name(f[3]))
 			return f[3];
 	}
+	const found = lan.hosts(), short = lan.short_names(found);
+	for (let mac, h in found)
+		if (ip in (h.ips ?? []) && valid_name(short[lc(mac)]))
+			return short[lc(mac)];
 	return null;
 }
 

@@ -2,6 +2,10 @@
 // edited in a side sheet. It starts from the device, offers common
 // services, reserves the device's address so the forward keeps working, and
 // shows the section as /etc/config/firewall will hold it.
+import type { Scene } from '@/components/live-picture/model';
+import { LivePicture } from '@/components/live-picture/scene';
+import { forwardsScene, withForward } from './picture';
+import { forwardsSummary } from './summary';
 import { ChevronRightIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useId, useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -169,6 +173,8 @@ export function ForwardSheet({
     },
     data.cfg,
   );
+  const sceneOf = (cfg: FirewallData['cfg']): Scene =>
+    forwardsScene(forwardsSummary(cfg, data.wanAddress, undefined, undefined), (ip) => data.names.byIp.get(ip) ?? ip);
   // a field nobody has typed in yet isn't wrong yet: Save just stays off until it's filled
   const shown = (key: keyof ForwardForm): string | undefined => (f[key] === '' ? undefined : errors[key]);
   const invalid = (key: keyof ForwardForm): { 'aria-invalid': boolean } => ({ 'aria-invalid': shown(key) !== undefined });
@@ -492,6 +498,14 @@ export function ForwardSheet({
         )}
       </div>
       <div className="flex flex-col gap-4 border-t px-6 py-5">
+        {fromInternet && (
+          <LivePicture
+            bare
+            title="What gets in"
+            now={sceneOf(data.cfg)}
+            next={sceneOf(withForward(data.cfg, f, forward) ?? data.cfg)}
+          />
+        )}
         <ForwardChangePreview preview={preview} />
         <UciPreview type="redirect" original={section} changes={changes} />
       </div>

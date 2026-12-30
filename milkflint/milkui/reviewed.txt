@@ -50,7 +50,8 @@ schedules/uci-defaults                                         870c05b6e1f7  not
 sqm/uci-defaults                                               0d6c7750b002  not packed; it changes SQM
 startup/init                                                   e4743fc32043  not packed
 startup/uci-defaults-upgrade                                   ec804ee0e402  not packed
-tailscale/uci-defaults                                         cec4afc768f4  not packed; it turns Tailscale off
+tailscale/uci-defaults                                         5c2da29840cd  not packed; it turns Tailscale off, and sets the firewall mode that Multi-WAN needs
+tailscale/hotplug.d/iface/16-milkflint-tailscale               fd13f4e9444e  in the background; does nothing without a running Tailscale
 tuning/init                                                    bff8c1855d41  writes nothing until something is chosen; the fan is not ours
 tuning/uci-defaults                                            5b94a0f0807a  not packed; it changes firewall and network
 undo/init                                                      ffa441e4c43e  only undoes a change of a page
@@ -59,6 +60,7 @@ upnp/uci-defaults                                              71ebb47cb87b  not
 usb-share/uci-defaults                                         341843393125  not packed; it stops Samba
 usb-share/preinit                                              fd29c67261aa  not packed; a folder can be the owner's
 usb-share/hotplug.d/block/20-milkflint-usb-share               2beeb6ff20c4  does nothing without a share of the page
+usb-share/nftables.d/chain-pre/output_wan/10-linkwrt-mdns.nft  27ea1d18d79b  not packed; no page switches it
 vlans/uci-defaults                                             916af94a3759  not packed; it changes the firewall. Saving the VLAN again mends its rule
 vpn/init                                                       dbab1517de77  keeps the VPN DNS redirect during a restart, only its own wg_out rules
 vpn/uci-defaults                                               191517c1145d  not packed

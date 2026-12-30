@@ -1,0 +1,86 @@
+Subject: mwan3: work next to Tailscale
+
+- Traffic for a peer went to the internet, because the line's mark came before
+  Tailscale's table 52. Now that table is first.
+- Tailscale's own packets (mark 0x80000) went out over the main table, or stayed
+  on the line where the connection started, also when that line had no internet.
+  Now they follow the policy, there and back. With a balanced policy they all
+  take one line.
+- Stopping mwan3 emptied table 52 and deleted Tailscale's rules.
+
+--- a/net/mwan3/files/etc/init.d/mwan3
++++ b/net/mwan3/files/etc/init.d/mwan3
+@@ -74,10 +74,12 @@ stop_service() {
+ 
+ 		for tid in $($IP route list table all | sed -ne 's/.*table \([0-9]\+\).*/\1/p' | sort -u); do
+ 			[ $tid -gt $MWAN3_INTERFACE_MAX ] && continue
++			[ $tid -eq 52 ] && continue # Tailscale's
+ 			$IP route flush table $tid &> /dev/null
+ 		done
+ 
+-		for rule in $($IP rule list | grep -E '^[1-3][0-9]{3}:' | cut -d ':' -f 1); do
++		# Not Tailscale's 1310-1370: until they are back, traffic leaves past an exit node.
++		for rule in $($IP rule list | grep -E '^[1-3][0-2][0-9]{2}:' | cut -d ':' -f 1); do
+ 			$IP rule del pref $rule &> /dev/null
+ 		done
+ 		table="$($IPT -S)"
+--- a/net/mwan3/files/lib/mwan3/mwan3.sh
++++ b/net/mwan3/files/lib/mwan3/mwan3.sh
+@@ -19,6 +19,9 @@ IPv6_REGEX="${IPv6_REGEX}([0-9a-fA-F]{1,4}:){1,4}:((25[0-5]|(2[0-4]|1{0,1}[0-9])
+ IPv4_REGEX="((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)"
+ 
+ DEFAULT_LOWEST_METRIC=256
++# Tailscale's own packets. Its connections last, so they do not stay on the line
++# they started on: each packet takes the line that the policy has now.
++TAILSCALE_MARK=0x80000/0xff0000
+ 
+ mwan3_push_update()
+ {
+@@ -241,6 +244,12 @@ mwan3_set_general_rules()
+ 
+ 	for IP in "$IP4" "$IP6"; do
+ 		[ "$IP" = "$IP6" ] && [ $NO_IPV6 -ne 0 ] && continue
++		# Traffic for Tailscale goes there, whatever line it is marked for.
++		# Only its own packets to the internet use a line.
++		if [ -z "$($IP rule list | awk '$1 == "1000:"')" ]; then
++			$IP rule add pref 1000 not fwmark $TAILSCALE_MARK lookup 52
++		fi
++
+ 		RULE_NO=$((MM_BLACKHOLE+2000))
+ 		if [ -z "$($IP rule list | awk -v var="$RULE_NO:" '$1 == var')" ]; then
+ 			$IP rule add pref $RULE_NO fwmark $MMX_BLACKHOLE/$MMX_MASK blackhole
+@@ -314,6 +323,7 @@ mwan3_set_general_iptables()
+ 			fi
+ 			mwan3_push_update -A mwan3_hook \
+ 					  -m mark --mark 0x0/$MMX_MASK \
++					  -m mark ! --mark $TAILSCALE_MARK \
+ 					  -j CONNMARK --restore-mark --nfmask "$MMX_MASK" --ctmask "$MMX_MASK"
+ 			mwan3_push_update -A mwan3_hook \
+ 					  -m mark --mark 0x0/$MMX_MASK \
+@@ -528,6 +538,10 @@ mwan3_create_iface_rules()
+ 	mwan3_delete_iface_rules "$1"
+ 
+ 	$IP rule add pref $((id+1000)) iif "$2" lookup "$id"
++	# Before Tailscale's own rule 1310, which sends its packets to the main table.
++	# Not for IPv6: without masquerade it would send them out with the other line's address.
++	[ "$family" = "ipv4" ] &&
++		$IP rule add pref $((id+1000)) fwmark "$(($(mwan3_id2mask id MMX_MASK) | 0x80000))/$((MMX_MASK | 0xff0000))" lookup "$id"
+ 	$IP rule add pref $((id+2000)) fwmark "$(mwan3_id2mask id MMX_MASK)/$MMX_MASK" lookup "$id"
+ 	$IP rule add pref $((id+3000)) fwmark "$(mwan3_id2mask id MMX_MASK)/$MMX_MASK" unreachable
+ }
+@@ -646,6 +660,7 @@ mwan3_set_policy()
+ 
+ 		mwan3_push_update -I "mwan3_policy_$policy" \
+ 				  -m mark --mark 0x0/$MMX_MASK \
++				  -m mark ! --mark $TAILSCALE_MARK \
+ 				  -m statistic \
+ 				  --mode random \
+ 				  --probability "$probability" \
+@@ -754,6 +769,7 @@ mwan3_set_sticky_iptables()
+ 						  -j MARK --set-xmark "0x0/$MMX_MASK"
+ 				mwan3_push_update -I "mwan3_rule_$rule" \
+ 						  -m mark --mark "0/$MMX_MASK" \
++						  -m mark ! --mark $TAILSCALE_MARK \
+ 						  -j MARK --set-xmark "$(mwan3_id2mask id MMX_MASK)/$MMX_MASK"
+ 			fi
+ 		fi

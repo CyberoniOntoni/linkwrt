@@ -6,6 +6,7 @@
 // running ruleset and the warnings from fw4's own check. The tab is in the
 // URL (#/firewall/zones), so links and the back button land on it; the old
 // #/firewall/forwards goes to the Port forwards page.
+import { TryCard } from './try-card';
 import { ChevronRightIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useEffect, useSyncExternalStore } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -93,6 +94,7 @@ export function FirewallPage(): ReactElement {
           data !== undefined && (
             <>
               <FirewallAnswer data={data} upnp={mappings.data?.length ?? 0} />
+              <TryCard data={data} />
               <p className="text-sm text-muted-foreground">
                 Opening a port for a game or a camera?{' '}
                 <a href={href('port-forwards')} className="inline-flex items-center gap-0.5 font-medium link underline-offset-4">

@@ -14,4 +14,11 @@ if [ -z "$(uci -q get milkflint.defaults.tailscale_off)" ]; then
 		commit milkflint
 	UCI
 fi
+
+# Multi-WAN cannot add its rules next to the ones that Tailscale makes with
+# nftables, the old default. Once, so that a later choice stays.
+if [ -z "$(uci -q get milkflint.defaults.tailscale_iptables)" ]; then
+	uci -q set tailscale.settings.fw_mode='iptables' && uci commit tailscale &&
+		uci set milkflint.defaults.tailscale_iptables='1' && uci commit milkflint
+fi
 exit 0

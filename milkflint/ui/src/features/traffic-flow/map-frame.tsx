@@ -16,14 +16,18 @@ export function MapFrame({
   filtered,
   onClearFilters,
   hover,
+  compact = false,
   children,
 }: {
   hint: string;
   filtered: boolean;
   onClearFilters: () => void;
   hover: MapHover | undefined;
+  /** only the picture, as large as its place: the widget on Home */
+  compact?: boolean | undefined;
   children: ReactNode;
 }): ReactElement {
+  if (compact) return <div className="relative h-full w-full overflow-hidden select-none">{children}</div>;
   return (
     <div className="relative h-full min-h-85 w-full overflow-hidden rounded-xl border bg-background select-none">
       {children}

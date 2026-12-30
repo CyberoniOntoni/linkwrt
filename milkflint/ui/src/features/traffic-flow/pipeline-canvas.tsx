@@ -17,6 +17,8 @@ interface PipelineCanvasProps {
 
 function bandStyle(band: string, p: TrafficPalette): { label: string; color: string } {
   switch (band) {
+    case 'mlo':
+      return { label: 'MLO', color: p.warning };
     case '6g':
       return { label: '6 GHz', color: p.dns };
     case '5g':
@@ -233,9 +235,8 @@ export function PipelineCanvas({ snapshot, router, paused, selected, onSelect }:
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, w, h);
 
-      const bandOrder = ['6g', '5g', '2g', 'lan'];
-      const bandOf = (d: (typeof s.devices)[number]): string =>
-        d.band === '6g' || d.band === '5g' || d.band === '2g' ? d.band : 'lan';
+      const bandOrder = ['mlo', '6g', '5g', '2g', 'lan'];
+      const bandOf = (d: (typeof s.devices)[number]): string => (bandOrder.includes(d.band) ? d.band : 'lan');
       const bandDevices = new Map<string, number>();
       for (const d of s.devices) bandDevices.set(bandOf(d), (bandDevices.get(bandOf(d)) ?? 0) + 1);
       const activeBands = bandOrder.filter((b) => bandDevices.has(b));

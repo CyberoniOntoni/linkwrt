@@ -1,6 +1,7 @@
 // The Internet page's settings and the UCI changes that make them: the WAN
 // interface, the provider's VLAN as an 802.1q device, wan6 under PPPoE, and
 // Smart Queue's queue, which goes where PPPoE's packets can be read.
+import { lanIpv6Changes } from '../ipv6/lan';
 import { ipToInt, isValidUnicastMac, normalizeMac } from '@/lib/api/network';
 import { type Change, list, type Section, str } from '@/lib/api/uci';
 import { factoryWan } from '@/lib/device';
@@ -41,6 +42,8 @@ export interface InternetForm {
   legacyWanMac?: boolean | undefined;
   /** Whether a legacy `network.wan.mtu` option was present and needs cleanup when changed. */
   legacyWanMtu?: boolean | undefined;
+  /** The DHCP settings: the IPv6 switch is for the devices at home too. */
+  dhcp?: readonly Section[] | undefined;
   /** Smart Queue's queue for the internet, as sqm has it (../sqm/model.ts); undefined: none, or no sqm */
   sqmQueue: Section | undefined;
 }
@@ -266,6 +269,8 @@ export function toChanges(f: InternetForm, before: InternetForm): Change[] {
   } else if (f.ipv6) {
     changes.push({ op: 'add', config: 'network', type: 'interface', name: 'wan6', values: { device: '@wan', proto: 'dhcpv6' } });
   }
+
+  if (f.ipv6 !== before.ipv6) changes.push(...lanIpv6Changes(f.ipv6, f.dhcp ?? []));
 
   // Apply WAN MAC/MTU override to its `config device` section when VLAN didn't just write it (or VLAN was cleared).
   const restoringBase = f.vlan !== before.vlan && f.vlan === '';

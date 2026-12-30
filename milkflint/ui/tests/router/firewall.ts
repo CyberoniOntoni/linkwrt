@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { loadFirewall } from '@/features/firewall/api';
+import { decide, ROUTER as THIS } from '@/features/firewall/decide';
 import { deleteChange } from '@/features/firewall/forms';
 import { editSection, enabledChange, moveTo, type Policy, type Redirect, type Rule } from '@/features/firewall/model';
 import { formOf as ruleForm, valuesOf } from '@/features/firewall/rule-form';
@@ -108,6 +109,42 @@ test('the first rule that fits wins, also after a person moves it', async () => 
   assert.equal(opens('internet', `${PUBLIC}:8080`), 'router', 'the allow is first');
   await moveBlock();
   assert.equal(opens('internet', `${PUBLIC}:8080`), '', 'the block is first again');
+});
+
+test('“Try a connection” says what really happens', async () => {
+  const data = await loadFirewall();
+  const form = { ...forwardForm(undefined, data), name: 'Web server', extPort: '8080', ip: PHONE, intPort: '80' };
+  await router.save(forwardChanges(form, undefined, data));
+  await addRule('Allow', 'ACCEPT', '8081');
+  /** What the picture says and what a connection does have to agree. */
+  const same = async (from: 'internet' | 'laptop', port: number, by: string): Promise<void> => {
+    const { cfg } = await loadFirewall();
+    const zone = from === 'internet' ? 'wan' : 'lan';
+    const said = decide(cfg, { from: zone, to: THIS, proto: 'tcp', port, family: 'ipv4' });
+    const real = opens(from, `${from === 'internet' ? PUBLIC : ROUTER}:${String(port)}`);
+    assert.equal(said.allowed, real !== '', `${from} on ${String(port)}`);
+    assert.equal(said.by, by, `${from} on ${String(port)}`);
+    if (said.by === 'forward') assert.equal(real, 'phone');
+  };
+  await same('internet', 8080, 'forward');
+  await same('internet', 8081, 'rule');
+  await same('internet', 80, 'policy');
+  await same('laptop', 8080, 'policy');
+  // a rule for the device's port comes before the port forward
+  await router.save(
+    editSection('rule', undefined, {
+      name: 'No web for the phone',
+      src: 'wan',
+      dest: 'lan',
+      proto: 'tcp',
+      dest_port: '80',
+      target: 'REJECT',
+    }),
+  );
+  await same('internet', 8080, 'rule');
+  // the first of two rules wins
+  await addRule('Block', 'DROP', '8081');
+  await same('internet', 8081, 'rule');
 });
 
 test('the iPerf3 server of Network Diagnostics answers at home only, until it is off', async () => {

@@ -6,6 +6,9 @@
 // to each answer over time. Everything is read and written through UCI
 // (dnsmasq in dhcp, dnsproxy, milkflint.dns, the firewall's intercept
 // redirects), as LuCI does.
+import { LivePicture } from '@/components/live-picture/scene';
+import { useDnsTimes } from './times';
+import { blockedShare, dnsScene } from './picture';
 import {
   ArrowRightIcon,
   LockIcon,
@@ -122,9 +125,9 @@ const modes: Record<Mode, { label: string; hint: string; icon: LucideIcon }> = {
 const pairs: Record<Pair, { label: string; hint: (mode: Mode) => string }> = {
   one: { label: 'One server', hint: () => 'Every lookup goes to one provider.' },
   parallel: {
-    label: 'Fastest of two',
+    label: 'Fastest answer',
     hint: () =>
-      'Each lookup goes to both servers and the first answer is used. Nothing waits when one is slow or down, but both providers see your lookups.',
+      'Each lookup goes to all servers at once and the first answer is used. Nothing waits when one is slow or down, but every provider sees your lookups.',
   },
   fallback: {
     label: 'Main + backup',
@@ -214,6 +217,7 @@ async function loadDns(): Promise<DnsData> {
       backup: hasBackup ? backup : suggestion.provider,
       backupServer: hasBackup ? (str(rf, 'backup_server') ?? '') : suggestion.server,
       backupCustom: str(rf, 'backup_custom') ?? '',
+      backupMore: list(rf, 'backup_more').join(', '),
       cacheOn: str(dnsmasq, 'cachesize') !== '0',
       // off is a size of 0: turning it back on starts from the default
       cacheSize:
@@ -379,6 +383,7 @@ export function DnsPage(): ReactElement {
   // AdGuard Home on the router, filtering in front of these settings (a firmware without it: nothing)
   const agh = useLoad(loadAdGuard).data;
   const aghOn = agh?.installed === true && agh.enabled === true && agh.mode !== 'ap';
+  const times = useDnsTimes();
   const [edit, setEdit] = useState<DnsForm>();
   const onApplied = useCallback(() => {
     setEdit(undefined);
@@ -466,6 +471,7 @@ export function DnsPage(): ReactElement {
             const outside = status?.outside;
             // a dnsproxy without OpenWrt’s settings file: GL.iNet’s, which runs it for its own page
             const theirProxy = status?.installed === true && !data.proxyInstalled;
+            const adguard = aghOn ? { blocked: blockedShare(agh.stats) } : undefined;
             const now = dnsAnswer(data.form, data.routerIp, aghOn, outside);
             const outsideWarning = outside === undefined ? undefined : outsideNote(outside, data.form.mode);
             const notRunning = data.form.mode === 'encrypted' && status?.running === false;
@@ -511,6 +517,14 @@ export function DnsPage(): ReactElement {
                     {now.protection.text}
                   </AnswerCell>
                 </Answer>
+                {/* a DNS program from outside this page goes its own ways, which are not known here */}
+                {outside === undefined && (
+                  <LivePicture
+                    title="The way of a lookup"
+                    now={dnsScene(data.form, { adguard, routerIp: data.routerIp, times, saved: data.form })}
+                    next={dnsScene(form, { adguard, routerIp: data.routerIp, times, saved: data.form })}
+                  />
+                )}
 
                 <Card>
                   <CardHeading
@@ -638,6 +652,42 @@ export function DnsPage(): ReactElement {
                                 set('backupCustom', v);
                               }}
                             />
+                          )}
+                          {backup !== undefined && (
+                            <Field
+                              id="dns-more"
+                              label={form.pair === 'parallel' ? 'More servers' : 'More backups'}
+                              {...explain(
+                                form.pair === 'parallel'
+                                  ? 'Asked at the same time as the other two.'
+                                  : form.mode === 'static'
+                                    ? 'Asked in this order when the servers above don’t answer.'
+                                    : 'When the main server fails, all backups are asked at once and the first answer is used.',
+                                [
+                                  'milkflint.dns.backup_more',
+                                  ...(form.mode === 'static'
+                                    ? [`${DNSMASQ}.server`]
+                                    : [`dnsproxy.servers.${form.pair === 'parallel' ? 'upstream' : 'fallback'}`]),
+                                ],
+                              )}
+                              error={errors.form.backupMore}
+                            >
+                              <Input
+                                id="dns-more"
+                                className="font-mono"
+                                value={form.backupMore}
+                                placeholder={form.mode === 'static' ? '9.9.9.9, 1.0.0.1' : 'https://dns.example/dns-query'}
+                                autoComplete="off"
+                                spellCheck={false}
+                                aria-invalid={errors.form.backupMore !== undefined}
+                                onChange={(e) => {
+                                  set('backupMore', e.target.value);
+                                }}
+                              />
+                              <p className="text-xs text-muted-foreground">
+                                Optional. Separate them with commas. Use servers that block the same sites.
+                              </p>
+                            </Field>
                           )}
                           {form.mode === 'encrypted' && form.provider !== 'custom' && (
                             <Field

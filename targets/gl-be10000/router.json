@@ -1,0 +1,40 @@
+{
+  "devices": ["glinet_gl-be10000"],
+  "ports": ["eth0", "eth1"],
+  "wan": "eth0",
+  "wifi": ["2g", "5g", "6g"],
+  "mlo": true,
+  "screen": true,
+  "hardware": [
+    "glinet-panel-ui",
+    "kmod-backlight-pwm",
+    "kmod-drm-panel-mipi-dbi",
+    "kmod-hwmon-pwmfan",
+    "kmod-input-touchscreen-hynitron-cst3530",
+    "kmod-mt7996-233-firmware",
+    "kmod-mt7996-firmware",
+    "kmod-mt7996-firmware-common",
+    "kmod-mt7996e",
+    "milkflint4-lcd-control",
+    "mipi-dbi-glinet-gl-be10000",
+    "mt7987-2p5g-phy-firmware",
+    "udhcpsnoop"
+  ],
+  "packages": ["hostapd-common", "input-support", "mesh11sd", "ucode-mod-lvgl", "usteer", "video-support", "wpad-mbedtls"],
+  "options": ["DRIVER_11AX_SUPPORT", "DRIVER_11BE_SUPPORT"],
+  "files": [
+    "lib/modules/*/mt7996e.ko",
+    "lib/firmware/mediatek/mt7996/mt7996_dsp.bin",
+    "lib/firmware/mediatek/mt7996/mt7996_wm.bin",
+    "lib/firmware/mediatek/mt7996/mt7996_wm_233.bin",
+    "lib/firmware/mediatek/mt7996/mt7996_wa_233.bin",
+    "lib/firmware/mediatek/mt7996/mt7996_rom_patch_233.bin",
+    "lib/firmware/mediatek/mt7996/mt7996_eeprom_233.bin",
+    "lib/firmware/mediatek/mt7996/mt7996_eeprom_233_2i5i6i.bin",
+    "lib/firmware/mediatek/mt7987/i2p5ge-phy-pmb.bin",
+    "lib/firmware/glinet,gl-be10000-panel.bin",
+    "usr/sbin/wpad",
+    "usr/sbin/udhcpsnoop",
+    "usr/share/ucode/glinet-panel-ui/panel.uc"
+  ]
+}

@@ -407,6 +407,11 @@ export const builtInRules: Record<string, string> = {
     'The control messages IPv6 needs to work (neighbor discovery, “packet too big”, errors), rate-limited. Covers pings only if echo-request is listed. LinkWRT removes it.',
   'Allow-ICMPv6-Forward':
     'The same IPv6 control messages on to your devices, rate-limited. Covers pings only if echo-request is listed. LinkWRT removes it.',
+  'Allow-ICMPv6-ND':
+    'The messages that keep IPv6 working on the provider’s link (neighbor discovery). Without a limit, so a flood cannot use it up.',
+  'Allow-ICMPv6-RA': 'The provider’s router says that it is there and which IPv6 network to use. From its own link only.',
+  'Drop-ICMPv6-Ping-Input': 'IPv6 pings to the router that are above the limit get no answer.',
+  'Drop-ICMPv6-Ping-Forward': 'IPv6 pings to your devices that are above the limit get no answer.',
   'Allow-IPSec-ESP': 'Lets IPsec VPN traffic from the internet reach a VPN server on your home network.',
   'Allow-ISAKMP': 'Lets IPsec VPNs from the internet set up their connection to your home network (UDP 500).',
 };

@@ -48,7 +48,7 @@ case $board in
 glinet,gl-be14000) ports="lan2 lan3 lan4 lan5 lan6 lan7 lan8 lan9 sfp wan" soc=mediatek,mt7988a ;;
 glinet,gl-mt6000) ports="lan1 lan2 lan3 lan4 lan5 eth1" soc=mediatek,mt7986a ;;
 glinet,gl-mt3000 | glinet,gl-mt2500 | glinet,gl-mt2500-airoha) ports="eth0 eth1" soc=mediatek,mt7981 ;;
-glinet,gl-mt3600be) ports="eth0 eth1" soc=mediatek,mt7987a ;;
+glinet,gl-mt3600be | glinet,gl-be10000) ports="eth0 eth1" soc=mediatek,mt7987a ;;
 *) echo "board.sh does not know the ports of $board"; exit 1 ;;
 esac
 unsquashfs -q -n -d files x/*/root >/dev/null 2>&1 || [ -d files/etc ]
@@ -96,7 +96,7 @@ if [ -n "$gpio" ] && [ "$board" != glinet,gl-be14000 ]; then
 	fdtput -p -t s board.dtb /leds/led-0 label white:system
 	fdtput -t x board.dtb /leds/led-0 gpios "$gpio" 1 0
 fi
-case $board in glinet,gl-mt3000 | glinet,gl-mt3600be)
+case $board in glinet,gl-mt3000 | glinet,gl-mt3600be | glinet,gl-be10000)
 	fdtput -p -t s board.dtb /gpio-keys/button-mode label mode
 	fdtput -t x board.dtb /gpio-keys/button-mode linux,input-type 5
 	fdtput -t x board.dtb /gpio-keys/button-mode linux,code 100

@@ -1,3 +1,6 @@
+import { RoomsPicture } from './rooms-picture';
+import { roomsOf, touched } from './rooms';
+import { EMPTY_PENDING } from './pending';
 import { EthernetPortIcon, LoaderCircleIcon, LockIcon, WifiIcon } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { explain } from '@/components/explain';
@@ -91,6 +94,8 @@ export function VlanDialog({
       mainLockout = remainingMainPorts.size === 0 && remainingMainEnabledSsids.length === 0;
     }
   }
+  const rooms = roomsOf(state, EMPTY_PENDING);
+  const after = roomsOf(state, EMPTY_PENDING, draft);
   const hasErrors = Object.keys(errors).length > 0 || mainLockout;
 
   const set = <K extends keyof VlanDraft>(key: K, value: VlanDraft[K]): void => {
@@ -487,6 +492,8 @@ export function VlanDialog({
               </>
             )}
           </div>
+
+          <RoomsPicture bare now={rooms} next={after} only={touched(rooms, after, draft.id)} />
 
           {(error ?? failureMessage) !== undefined && (
             <p role="alert" className="text-sm text-destructive">

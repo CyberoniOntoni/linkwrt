@@ -113,6 +113,24 @@ test('only the chosen device uses the DNS server of the VPN', async () => {
   assert.doesNotMatch(sh('cat /tmp/normal-dns'), /phone\.example/);
 });
 
+test('Multi-WAN does not send the lookups of a VPN device past the tunnel', async () => {
+  sh('cp /etc/config/mwan3 /tmp/mwan3');
+  // Multi-WAN leaves alone what has a route of its own.
+  try {
+    sh(`ip route del 10.0.0.0/8
+      uci delete mwan3.wan.track_ip; uci add_list mwan3.wan.track_ip=203.0.113.1
+      uci set mwan3.wan.reliability=1; uci commit mwan3
+      /etc/init.d/mwan3 start`);
+    await until('Multi-WAN uses the line', () => sh('mwan3 status').includes('interface wan is online'), 40);
+    await asks('phone', 'multiwan.example', VPN_DNS);
+    await asks('laptop', 'multiwan-laptop.example', NORMAL_DNS);
+    assert.doesNotMatch(sh('cat /tmp/normal-dns'), /multiwan\.example/);
+    assert.match(sh('ip netns exec internet nft list table inet vpn'), /counter packets 0 /);
+  } finally {
+    sh('/etc/init.d/mwan3 stop; mv /tmp/mwan3 /etc/config/mwan3; ip route replace 10.0.0.0/8 via 203.0.113.1 dev wan0');
+  }
+});
+
 test('even with BusyBox ip the forwarder starts and the hotel never sees a lookup', async () => {
   sh(`mkdir -p /tmp/small && ln -s /bin/busybox /tmp/small/ip
     /etc/init.d/milkflint-vpn stop

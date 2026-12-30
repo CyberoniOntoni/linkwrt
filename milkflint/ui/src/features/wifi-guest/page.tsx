@@ -4,6 +4,8 @@
 // tiers, with what its devices may reach and who's on it beside them. A new
 // network starts from what it's for (visitors or smart home); every setting
 // can change before it's saved.
+import { LivePicture } from '@/components/live-picture/scene';
+import { guestScene } from './picture';
 import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { type ReactElement, useCallback, useState } from 'react';
 import { ApplyStatus } from '@/components/apply-status';
@@ -123,6 +125,12 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
     }
   };
 
+  const look = {
+    radios: data?.radios ?? [],
+    guests: current === undefined ? undefined : guests?.[current.id],
+    others: forms.filter((f) => f.id !== current?.id),
+  };
+
   return (
     <>
       <PageHeader
@@ -193,6 +201,12 @@ export function GuestWifiPage({ scope = 'guest' }: { scope?: 'guest' | 'iot' } =
               selected={current.id}
               onSelect={setSelected}
               scope={scope}
+            />
+            <LivePicture
+              key={current.id}
+              title={`What ${labelOf(current)} can reach`}
+              now={guestScene(setUp ? currentNet.form : undefined, currentNet.form, currentNet.access, look)}
+              next={guestScene(current, current, currentNet.access, look)}
             />
             <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
               <NetworkSettings

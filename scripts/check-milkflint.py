@@ -787,16 +787,13 @@ def device_profile_packages() -> set[str]:
     if match is None:
         fail(f"target/linux/mediatek/image/filogic.mk has no Device/{DEVICES[0]}")
         return set()
-    body = continued(match.group(1))
+    # a profile may take most of itself from a shared one: $(call Device/glinet_gl-be10000-common)
+    parts = [re.search(rf"define Device/{re.escape(name)}\n(.*?)\nendef\n", text, re.S) for name in re.findall(r"\$\(call Device/([\w-]+)\)", match.group(1))]
+    body = "\n".join(continued(part.group(1)) for part in [match, *parts] if part)
     names: set[str] = set()
     for key in ("DEVICE_PACKAGES", "FEED_DEVICE_PACKAGES"):
-        found = re.search(rf"^\s*{key}\s*:?=\s*(.+)$", body, re.M)
-        if found is None:
-            continue
-        for token in found.group(1).split():
-            if token.startswith("-"):
-                continue
-            names.add(token)
+        for found in re.findall(rf"^\s*{key}\s*[:+]?=\s*(.+)$", body, re.M):
+            names |= {token for token in found.split() if not token.startswith("-")}
     return names
 
 
@@ -902,7 +899,8 @@ def check_version() -> None:
     if match is None:
         fail(f"targets/{BOARD}/diffconfig has no CONFIG_VERSION_NUMBER")
         return
-    notes = ROOT / "docs" / f"RELEASE-{match.group(1)}.md"
+    # a beta (4.0.4-beta1) uses the notes of its release
+    notes = ROOT / "docs" / f"RELEASE-{match.group(1).split('-')[0]}.md"
     if not notes.is_file():
         fail(f"version {match.group(1)} has no {notes.relative_to(ROOT)}")
         return
@@ -1320,7 +1318,7 @@ HELD_PINS = {
     "hostapd": ("package/network/services/hostapd/Makefile", "96e58eab7e597c0e4ba5cc5a931df9b4b20057e6"),
     "netifd": ("package/network/config/netifd/Makefile", "58202c3dcd34f5dab9e9ecc60ef82adcbae29d36"),
     "uci": ("package/system/uci/Makefile", "74f6277aabffc943d026f406df57c22595134c42"),
-    "firewall4": ("package/network/config/firewall4/Makefile", "59a9db83258a532563e12eb61baac54f839d6634"),
+    "firewall4": ("package/network/config/firewall4/Makefile", "0aaebe8e42c73d767b051ae5172fe7e79b679a13"),
 }
 # The three fixes of 3.2.5 are in this mt76. A local patch that must not get lost goes here.
 MT76_LOCAL_PATCHES: tuple[str, ...] = (
@@ -1368,10 +1366,13 @@ def check_wifi_makefiles_and_pins() -> None:
         if version != held:
             fail(
                 f"{rel} PKG_SOURCE_VERSION={version} but {name} is held at {held}. mt76, hostapd, "
-                "netifd, uci, and firewall4 move only together with mac80211 and wifi-scripts"
+                "netifd, and uci move only together with mac80211 and wifi-scripts, and firewall4 after its packet tests and a test on a router"
             )
         if name in accepted and accepted[name][1] != "hold":
             fail(f"milkflint/upstream-accepted.txt must record {name} as hold")
+    dockerfile = (ROOT / "milkflint/router-tests/Dockerfile").read_text(encoding="utf-8")
+    if f"ARG FIREWALL4={HELD_PINS['firewall4'][1]}\n" not in dockerfile:
+        fail("milkflint/router-tests/Dockerfile: ARG FIREWALL4 is not the firewall4 of this tree, so the packet tests test another one")
     if not (ROOT / "package/system/uci/patches/100-commit-full-disk.patch").is_file():
         fail("package/system/uci/patches/100-commit-full-disk.patch is missing: a save on a full disk empties /etc/config files")
     ubus = makefile_field(ROOT / "package/system/ubus/Makefile", "PKG_SOURCE_VERSION")

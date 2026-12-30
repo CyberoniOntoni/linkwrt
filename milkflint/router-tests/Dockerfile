@@ -31,4 +31,8 @@ FROM modules AS network
 RUN apk add ip-full wireguard-tools mwan3
 # network-boot.sh installs the milkflint-ui package with its own Makefile, and all its services run.
 RUN apk add make bash coreutils-install ucode-mod-rtnl
+# The firewall of this tree, not the older one of the release. check-milkflint.py compares it.
+ARG FIREWALL4=0aaebe8e42c73d767b051ae5172fe7e79b679a13
+RUN wget -qO /tmp/fw4.tar.gz https://codeload.github.com/openwrt/firewall4/tar.gz/$FIREWALL4 && \
+	tar -xzf /tmp/fw4.tar.gz -C /tmp && cp -a /tmp/firewall4-$FIREWALL4/root/. / && rm -r /tmp/fw4.tar.gz /tmp/firewall4-$FIREWALL4
 CMD ["ash", "/repo/milkflint/router-tests/network-boot.sh"]

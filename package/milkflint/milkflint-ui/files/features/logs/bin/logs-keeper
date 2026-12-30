@@ -61,6 +61,7 @@
 import { open, stat, rename, mkdir, readfile, writefile, popen, glob, unlink } from 'fs';
 import { connect } from 'ubus';
 import * as nl80211 from 'nl80211';
+import * as lan from '/usr/libexec/milkflint/lan-names.uc';
 import { lookup, query_type, failed_answer, wifi_daemon, fw_trouble as trouble_in, banip_drop } from './log-lines.uc';
 
 const DISK = '/root/milkflint-logs';
@@ -283,6 +284,11 @@ function dns_line(level, text) {
 
 function read_hosts() {
 	dns_hosts = {};
+	const found = lan.hosts(), short = lan.short_names(found);
+	for (let mac, h in found)
+		for (let ip in h.ips ?? [])
+			if (short[lc(mac)])
+				dns_hosts[ip] = short[lc(mac)];
 	for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
 		const f = split(line, ' ');
 		if (length(f) >= 4 && f[3] != '*')
@@ -585,11 +591,11 @@ function airtime_of(phy, dev, mac) {
 // device names from the DHCP leases
 let names = {};
 function read_names() {
-	names = {};
+	names = lan.short_names(lan.hosts());
 	for (let line in split(readfile('/tmp/dhcp.leases') ?? '', '\n')) {
 		const f = split(line, ' ');
 		if (length(f) >= 4)
-			names[lc(f[1])] = (f[3] != '*') ? f[3] : f[2];
+			names[lc(f[1])] = (f[3] != '*') ? f[3] : names[lc(f[1])] ?? f[2];
 	}
 }
 

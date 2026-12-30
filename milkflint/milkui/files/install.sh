@@ -2,7 +2,7 @@
 # LinkUI on your own OpenWrt:
 #   sh -c "$(wget -qO- @SOURCE@/install.sh)"
 # It looks at the router first, asks two questions, and installs with OpenWrt's own package
-# manager. LuCI stays on the router. To remove it: apk del milkui
+# manager. LuCI stays on the router. To remove it: linkui remove
 # Without questions: add  sh replace  or  sh beside  at the end, and  all  after it for the extras.
 SOURCE='@SOURCE@'
 # KB that it takes: on flash that compresses (most routers), and on any other storage (eMMC, SD card, PC)
@@ -408,7 +408,7 @@ main() {
 	[ "$choice" = beside ] || uci -q get uhttpd.main.ucode_prefix | grep -q luci-closed ||
 		say 'LuCI stays open too, at /cgi-bin/luci/: the web server of this OpenWrt is too old to close it. The newest OpenWrt can.'
 	grep -q '^root:[^:*!x]' /etc/shadow 2>/dev/null || say 'The router has no password yet. LinkUI helps you to set one.'
-	say "${d}To remove it: apk del milkui$o" ''
+	say "${d}To remove it: linkui remove$o" ''
 }
 
 # the last line, so that half a download does nothing

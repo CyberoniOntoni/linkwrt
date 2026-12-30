@@ -1,0 +1,171 @@
+Subject: limit wrong passwords, and no frames from other sites
+
+The pages of the router sign in with session.login over /ubus. rpcd does not
+know the address of the caller, so the limit is here: after ten wrong
+passwords, one try a minute for that address. Others can still sign in.
+
+Every answer also says that another site may not show it in a frame, and that
+a browser must not guess the type of a file.
+
+diff -ruN a/client.c b/client.c
+--- a/client.c	2026-12-30 02:38:30.261048817 +0100
++++ b/client.c	2026-12-30 02:38:30.310444205 +0100
+@@ -72,6 +72,9 @@
+ 	if (!r->connection_close)
+ 		ustream_printf(cl->us, "Keep-Alive: timeout=%d\r\n", conf.http_keepalive);
+ 
++	/* no other site may show these pages in a frame, or have a file read as another type */
++	ustream_printf(cl->us, "X-Frame-Options: SAMEORIGIN\r\nX-Content-Type-Options: nosniff\r\n");
++
+ 	blobmsg_for_each_attr(cur, cl->hdr_response.head, rem)
+ 		ustream_printf(cl->us, "%s: %s\r\n", blobmsg_name(cur),
+ 			       blobmsg_get_string(cur));
+diff -ruN a/ubus.c b/ubus.c
+--- a/ubus.c	2026-12-30 02:38:30.261614511 +0100
++++ b/ubus.c	2026-12-30 02:38:30.310585403 +0100
+@@ -34,6 +34,88 @@
+ static struct ubus_context *ctx;
+ static struct blob_buf buf;
+ 
++/* Wrong passwords per address: the first LOGIN_FREE cost nothing, after that
++ * one try in LOGIN_WAIT seconds is passed on. An address is forgotten when it
++ * signs in, or after LOGIN_FORGET seconds without a try. It is counted before
++ * the answer is there, so many tries at once do not get past it. */
++#define LOGIN_FREE	10
++#define LOGIN_WAIT	60
++#define LOGIN_FORGET	900
++#define LOGIN_PEERS	128
++
++static struct login_peer {
++	struct uh_addr addr;
++	time_t last;
++	unsigned int tries;
++} login_peers[LOGIN_PEERS];
++
++static time_t login_now(void)
++{
++	struct timespec ts;
++
++	clock_gettime(CLOCK_MONOTONIC, &ts);
++	return ts.tv_sec;
++}
++
++/* An IPv6 network elsewhere has all addresses of its /64, so it counts as one
++ * peer. The devices of our own network are peers of their own. */
++static bool login_same_peer(struct client *cl, struct uh_addr *b)
++{
++	struct uh_addr *a = &cl->peer_addr;
++	bool own;
++
++	if (a->family != b->family)
++		return false;
++
++	if (a->family == AF_INET)
++		return !memcmp(&a->in, &b->in, sizeof(a->in));
++
++	own = IN6_IS_ADDR_LINKLOCAL(&a->in6) || !memcmp(&a->in6, &cl->srv_addr.in6, 8);
++
++	return !memcmp(&a->in6, &b->in6, own ? sizeof(a->in6) : 8);
++}
++
++static bool login_allowed(struct client *cl)
++{
++	struct login_peer *p, *use = &login_peers[0];
++	time_t now = login_now();
++	int i;
++
++	for (i = 0; i < LOGIN_PEERS; i++) {
++		p = &login_peers[i];
++
++		if (p->tries && now - p->last >= LOGIN_FORGET)
++			p->tries = 0;
++
++		if (p->tries && login_same_peer(cl, &p->addr)) {
++			if (p->tries >= LOGIN_FREE && now - p->last < LOGIN_WAIT)
++				return false;
++
++			p->tries++;
++			p->last = now;
++			return true;
++		}
++
++		if (use->tries && (!p->tries || p->last < use->last))
++			use = p;
++	}
++
++	use->addr = cl->peer_addr;
++	use->tries = 1;
++	use->last = now;
++
++	return true;
++}
++
++static void login_worked(struct client *cl)
++{
++	int i;
++
++	for (i = 0; i < LOGIN_PEERS; i++)
++		if (login_peers[i].tries && login_same_peer(cl, &login_peers[i].addr))
++			login_peers[i].tries = 0;
++}
++
+ #define UH_UBUS_MAX_POST_SIZE	65536
+ #define UH_UBUS_DEFAULT_SID	"00000000000000000000000000000000"
+ 
+@@ -105,6 +187,7 @@
+ 	ERROR_SESSION,
+ 	ERROR_ACCESS,
+ 	ERROR_TIMEOUT,
++	ERROR_LOGINS,
+ 	__ERROR_MAX
+ };
+ 
+@@ -121,6 +204,7 @@
+ 	[ERROR_SESSION] = { -32001, "Session not found" },
+ 	[ERROR_ACCESS] = { -32002, "Access denied" },
+ 	[ERROR_TIMEOUT] = { -32003, "ubus request timed out" },
++	[ERROR_LOGINS] = { -32010, "Too many wrong passwords" },
+ };
+ 
+ enum cors_hdr {
+@@ -525,6 +609,9 @@
+ 
+ 	uloop_timeout_cancel(&du->timeout);
+ 
++	if (du->login && !ret)
++		login_worked(cl);
++
+ 	/* Legacy format always uses "result" array - even for errors and empty
+ 	 * results. */
+ 	if (du->legacy) {
+@@ -631,6 +718,7 @@
+ 	struct dispatch_ubus *du = &d->ubus;
+ 	struct blob_attr *cur;
+ 	static struct blob_buf req;
++	uint32_t session;
+ 	int ret, rem;
+ 
+ 	blob_buf_init(&req, 0);
+@@ -646,6 +734,11 @@
+ 
+ 	blobmsg_add_string(&req, "ubus_rpc_session", sid);
+ 
++	du->login = !strcmp(du->func, "login") &&
++		    !ubus_lookup_id(ctx, "session", &session) && session == du->obj;
++	if (du->login && !login_allowed(cl))
++		return uh_ubus_json_rpc_error(cl, ERROR_LOGINS);
++
+ 	blob_buf_init(&du->buf, 0);
+ 	memset(&du->req, 0, sizeof(du->req));
+ 	ret = ubus_invoke_async(ctx, du->obj, du->func, req.head, &du->req);
+diff -ruN a/uhttpd.h b/uhttpd.h
+--- a/uhttpd.h	2026-12-30 02:38:30.261695174 +0100
++++ b/uhttpd.h	2026-12-30 02:38:30.310313256 +0100
+@@ -259,6 +259,7 @@
+ 	bool array;
+ 	int array_idx;
+ 	bool legacy; /* Got legacy request => use legacy reply */
++	bool login; /* the pending request is a session.login */
+ 
+ 	struct ubus_subscriber sub;
+ };

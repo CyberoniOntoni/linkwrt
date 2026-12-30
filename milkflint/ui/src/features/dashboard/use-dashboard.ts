@@ -2,8 +2,9 @@
 // requests, with a rolling history for the charts. Rates and CPU use come
 // from the difference between two samples.
 import { twinOf } from '@/lib/twins';
-import { useRef } from 'react';
+import { useState } from 'react';
 import { usePoll } from '@/hooks/use-poll';
+import { continued } from './keep-history';
 import {
   type BuiltinPort,
   getBuiltinPorts,
@@ -222,13 +223,16 @@ function sum(values: readonly (number | undefined)[]): number | undefined {
   return total;
 }
 
-export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
-  const counters = useRef<Counters | undefined>(undefined);
-  const history = useRef<Sample[]>([]);
-  // The newest generation each client has used: a quiet one's rates fall back to older ones.
-  const generations = useRef(new Map<string, number>());
+// Not in the page: it has to be there when a person comes back from another one.
+const counters: { current: Counters | undefined } = { current: undefined };
+const history: { current: Sample[] } = { current: [] };
+// What Home showed last: it is there at once, and the next poll makes it new.
+const latest: { current: { at: number; shown: Dashboard } | undefined } = { current: undefined };
+// The newest generation each client has used: a quiet one's rates fall back to older ones.
+const generations = { current: new Map<string, number>() };
 
-  return usePoll(async (): Promise<Dashboard> => {
+export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
+  const poll = usePoll(async (): Promise<Dashboard> => {
     const [board, info, stats, devices, interfaces, wireless, leases, hints, dhcp, sqm, neighbors, builtin] = await Promise.all([
       boardNow(),
       getInfo(),
@@ -252,7 +256,9 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
     const [live, mesh] = await Promise.all([getAccessPoints(wireless), getMeshLinks()]);
 
     // Rates since the previous sample.
-    const prev = counters.current;
+    // from before the charts' time: an average of so long says nothing about now
+    const old = counters.current;
+    const prev = old === undefined || now - old.at >= HISTORY * POLL_MS ? undefined : old;
     const seconds = prev === undefined ? 0 : (now - prev.at) / 1000;
     const bytes = new Map(
       Object.entries(devices).flatMap(([dev, d]) =>
@@ -459,7 +465,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       wifiUp: larger(sum(live.map((ap) => rateOf(ap.ifname, 'rx'))), sumKnown(uniqueClients.map((c) => c.up))),
       devices: uniqueClients.length + (wired ?? 0),
     };
-    history.current = [...history.current, sample].slice(-HISTORY);
+    history.current = continued(history.current, sample, POLL_MS / 1000, HISTORY);
 
     // `pnpm dev` on the VM, which has no sensors: sample ones, so the Temperatures card shows (never in the built UI)
     if (import.meta.env.DEV && stats.temperatures.length === 0) {
@@ -468,7 +474,7 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       stats.temperatures = sampleTemperatures(phys, wan?.device);
     }
 
-    return {
+    const shown: Dashboard = {
       board,
       info,
       stats,
@@ -485,5 +491,12 @@ export function useDashboard(): ReturnType<typeof usePoll<Dashboard>> {
       cake,
       history: history.current,
     };
+    latest.current = { at: now, shown };
+    return shown;
   }, POLL_MS);
+  const [before] = useState(() => {
+    const last = latest.current;
+    return last === undefined || performance.now() - last.at >= HISTORY * POLL_MS ? undefined : last.shown;
+  });
+  return poll.data === undefined && before !== undefined ? { ...poll, data: before, loading: false } : poll;
 }

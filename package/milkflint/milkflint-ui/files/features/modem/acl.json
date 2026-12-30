@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.modem": [ "iphone" ]
+				"milkflint.modem": [ "iphone", "restart_usb" ]
 			}
 		}
 	}

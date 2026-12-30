@@ -13,6 +13,9 @@ import { type AccessRefusal, accessJustUsed, login, loginWithAccess } from '@/li
 import { UbusError, UbusStatus, UnreachableError } from '@/lib/ubus';
 import { errorMessage } from '@/lib/utils';
 
+/** The web server's answer after ten wrong passwords (package/network/services/uhttpd/patches). */
+const TOO_MANY = -32010;
+
 /** What to say when Cloudflare Access did not sign the person in, or nothing where the password is the usual way in. */
 function refusalText({ error, email }: AccessRefusal): string | undefined {
   switch (error) {
@@ -93,7 +96,9 @@ export function LoginPage({ reason }: { reason: 'expired' | 'logged-out' | undef
     } catch (err) {
       // a wrong password is rpcd's answer; uhttpd's own error means rpcd
       // (its session object) isn't there to ask
-      if (err instanceof UbusError && err.rpcError !== undefined)
+      if (err instanceof UbusError && err.rpcError === TOO_MANY)
+        setError('Too many wrong passwords from this device. Wait a minute, then try again.');
+      else if (err instanceof UbusError && err.rpcError !== undefined)
         setError("The router's sign-in service isn't answering. Restart the router, then try again.");
       else if (err instanceof UbusError && err.code === UbusStatus.permissionDenied) setError('Wrong password.');
       else if (err instanceof UnreachableError) setError('The router is not responding. Check the connection.');
