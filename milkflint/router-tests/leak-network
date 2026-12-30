@@ -1,0 +1,75 @@
+#!/bin/sh /etc/rc.common
+# For milkflint/ui/tests/router/vpn-leaks.ts, after home-network: a phone and a laptop that never
+# stop sending, also while the router starts, and a watch on the internet for what they send.
+#
+#   198.51.100.99, 2001:db8:80::99  only the phone sends there, so there it may only come from the VPN
+#   198.51.100.53                   the same, for lookups past the router
+#   *.phone.example                 what only the phone looks up
+#   198.51.100.98                   the laptop, which is not in the VPN
+#
+# The second provider, in LAN 3, has the same internet behind it. The watch is in the network
+# namespaces of both providers: nothing on the router can stop it or hide from it.
+
+START=12
+
+watch() {
+	ip netns exec $1 nft -f - <<-NFT
+		table inet watch {
+			set packets { type ifname . ipv4_addr . ipv4_addr . inet_proto; flags dynamic; size 4096; counter; }
+			set packets6 { type ifname . ipv6_addr . ipv6_addr; flags dynamic; size 4096; counter; }
+			chain in {
+				type filter hook prerouting priority -300;
+				iifname { eth0, wg0 } ip daddr { 198.51.100.99, 198.51.100.98, 198.51.100.53 } add @packets { iifname . ip saddr . ip daddr . meta l4proto }
+				iifname { eth0, wg0 } ip6 daddr 2001:db8:80::99 add @packets6 { iifname . ip6 saddr . ip6 daddr }
+			}
+		}
+	NFT
+}
+
+start() {
+	mkdir -p /tmp/leak
+	# Docker makes this read-only, and then nothing can turn on the forwarding of IPv6. Only the network's
+	# part, which each namespace has for itself.
+	mkdir -p /tmp/proc
+	mount -t proc proc /tmp/proc && mount --bind /tmp/proc/sys/net /proc/sys/net
+	umount -l /tmp/proc
+	sysctl -w net.ipv6.conf.all.forwarding=1
+
+	# the second provider
+	ip netns add second
+	ip link add lan3 type veth peer name eth0 netns second
+	ip link set lan3 up
+	ip link add back type veth peer name back2
+	ip link set back netns internet
+	ip link set back2 netns second
+	ip -n internet addr add 10.99.0.1/30 dev back
+	ip -n second addr add 10.99.0.2/30 dev back2
+	ip -n second addr add 192.168.12.1/24 dev eth0
+	for link in lo eth0 back2; do ip -n second link set $link up; done
+	ip -n internet link set back up
+	ip -n second route add default via 10.99.0.1
+	ip netns exec second sysctl -qw net.ipv4.ip_forward=1
+	ip netns exec second nft 'table ip nat { chain out { type nat hook postrouting priority 100; oifname back2 masquerade; }; }'
+	ip netns exec second dnsmasq -C /dev/null -p 0 -x /tmp/leak/second.pid -l /tmp/leak/second.leases --dhcp-range=192.168.12.50,192.168.12.90,1h -i eth0
+
+	# the internet: what Multi-WAN pings, the addresses that are watched, IPv6, and the VPN server
+	for ip in 1.1.1.1 1.0.0.1 8.8.8.8 8.8.4.4 9.9.9.9 198.51.100.99 198.51.100.98 198.51.100.53; do ip -n internet addr add $ip/32 dev lo; done
+	ip -n internet addr add 2001:db8:1::1/64 dev eth0 nodad
+	ip -n internet addr add 2001:db8:80::99/128 dev lo nodad
+	ip -n internet -6 route add 2001:db8:5::/64 via 2001:db8:1::2
+	ip -n internet link add wg0 type wireguard
+	ip netns exec internet wg set wg0 listen-port 51820 private-key /etc/leak/server.key peer "$(cat /etc/leak/client.pub)" allowed-ips 10.64.0.2
+	ip -n internet addr add 10.64.0.1/24 dev wg0
+	ip -n internet link set wg0 up
+	watch internet
+	watch second
+
+	# 11.0.0.1 is the answer of the VPN's DNS server, and 11.0.0.2 that of the provider's
+	ip netns exec internet dnsmasq -C /dev/null -R -h -u root -z -a 10.64.0.1 -A /#/11.0.0.1 -x /tmp/leak/vpn-dns.pid
+	ip netns exec internet dnsmasq -C /dev/null -R -h -u root -z -a 203.0.113.1 -A /#/11.0.0.2 -q -8 /tmp/leak/provider-dns -x /tmp/leak/dns.pid
+
+	ip -n phone addr add 2001:db8:5::101/64 dev eth0 nodad
+	ip -n phone route add default via 2001:db8:5::1
+	ip netns exec phone bash /etc/leak/send 198.51.100.99 phone >/dev/null 2>&1 &
+	ip netns exec laptop bash /etc/leak/send 198.51.100.98 laptop >/dev/null 2>&1 &
+}

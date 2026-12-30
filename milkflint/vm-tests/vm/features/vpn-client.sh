@@ -73,6 +73,7 @@ check() {
 	want "its rules are there" 'ip rule | grep -q "^901:.*2100"'
 	want "the laptop goes out through it" '[ "$(seen_as laptop)" = 10.77.0.2 ]' 90
 	want "and the other device does not" '[ "$(seen_as)" = 203.0.113.1 ]'
+	want "the kill switch has its own table" 'nft list table inet milkflint_vpn_guard | grep -q drop'
 	# the tunnel goes away: nothing may leave another way
 	ip link set wg_out down
 	never "kill switch: without the tunnel nothing goes out" 'seen_as laptop | grep -q .'

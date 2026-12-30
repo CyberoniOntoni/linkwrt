@@ -12,6 +12,8 @@ on:
       - targets/gl-be14000/boot-policy.txt
       - milkflint/router-tests/Dockerfile
       - milkflint/router-tests/home-network
+      - milkflint/router-tests/leak-network
+      - milkflint/router-tests/leak-send
       - milkflint/router-tests/network-boot.sh
       - milkflint/router-tests/package.mk
       - milkflint/router-tests/run-network.sh
@@ -30,6 +32,8 @@ on:
       - targets/gl-be14000/boot-policy.txt
       - milkflint/router-tests/Dockerfile
       - milkflint/router-tests/home-network
+      - milkflint/router-tests/leak-network
+      - milkflint/router-tests/leak-send
       - milkflint/router-tests/network-boot.sh
       - milkflint/router-tests/package.mk
       - milkflint/router-tests/run-network.sh
@@ -69,6 +73,7 @@ jobs:
           - second-port
           - vlans
           - vpn-client
+          - vpn-leaks
           - wifi-login
     steps:
       - name: Checkout

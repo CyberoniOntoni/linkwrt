@@ -1,0 +1,12 @@
+#!/bin/sh /etc/rc.common
+# LinkWRT VPN client: the guard of the kill switch (features/vpn/bin/vpn-guard.uc),
+# before the DNS server and the network start. The VPN service itself starts late,
+# and until then a device of the VPN would get its lookups from the provider.
+# The VPN service keeps the guard up to date, and takes it away.
+
+START=18
+
+start() {
+	ucode -e 'import * as g from "/usr/libexec/milkflint/vpn-guard.uc"; exit(g.apply() ? 0 : 1);' 2>/dev/null ||
+		logger -t milkflint-vpn "Could not load the guard of the kill switch"
+}

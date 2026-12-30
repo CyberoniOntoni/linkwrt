@@ -62,10 +62,12 @@ usb-share/preinit                                              fd29c67261aa  not
 usb-share/hotplug.d/block/20-milkflint-usb-share               2beeb6ff20c4  does nothing without a share of the page
 usb-share/nftables.d/chain-pre/output_wan/10-linkwrt-mdns.nft  27ea1d18d79b  not packed; no page switches it
 vlans/uci-defaults                                             916af94a3759  not packed; it changes the firewall. Saving the VLAN again mends its rule
-vpn/init                                                       dbab1517de77  keeps the VPN DNS redirect during a restart, only its own wg_out rules
+vpn/init                                                       b101322c5af5  keeps the VPN DNS redirect during a restart, only its own wg_out rules; its guard holds only devices of wg_out
 vpn/uci-defaults                                               191517c1145d  not packed
+vpn-guard/init                                                 3bb0fb9bce4a  holds only devices of wg_out, and does nothing without it
+vpn-guard/uci-defaults                                         9d66da011f28  not packed
 vpn/hotplug.d/iface/10-milkflint-vpn-line                      20335cadab85  does nothing without a server of wg_out; it takes away only the one route that it made
-vpn/hotplug.d/iface/35-milkflint-vpn                           b82fe5dec8a3  follows changes of inside networks only while the VPN DNS of the page is on
+vpn/hotplug.d/iface/35-milkflint-vpn                           2f29e1177117  follows changes of inside networks only while the VPN of the page is on
 vpn/nftables.d/chain-pre/input/35-milkflint-vpn-dns.nft        8b573deadda6  only lets in what our own redirect sent there
 watch/init                                                     79cc96c00913  reads only; no firmware news
 wifi/init                                                      2861b5f30e29  off (first-start)
