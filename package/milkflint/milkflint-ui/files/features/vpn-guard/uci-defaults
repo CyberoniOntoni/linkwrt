@@ -1,0 +1,4 @@
+#!/bin/sh
+# LinkWRT VPN client: its guard starts before the network, and does nothing without a VPN.
+/etc/init.d/milkflint-vpn-guard enable
+exit 0

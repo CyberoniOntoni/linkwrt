@@ -1,0 +1,25 @@
+# leak-send ADDRESS NAME: a device that never stops. leak-network starts it, and has the map.
+# Each round is a new connection, which the firewall sees for the first time, and one packet
+# of a connection that stays open, which it knows already.
+address=$1 name=$2
+exec 9<> <(:)
+exec 3>"/dev/udp/$address/4000"
+exec 4<>/dev/udp/192.168.1.1/53
+n=0
+while :; do
+	n=$((n + 1))
+	echo $n >&3
+	echo $n >"/dev/udp/$address/4001"
+	if [ $name = phone ]; then
+		echo $n >"/dev/udp/2001:db8:80::99/4001"
+		echo $n >/dev/udp/198.51.100.53/53
+	fi
+	if [ $((n % 20)) = 0 ]; then
+		uclient-fetch -q -T 2 -O /dev/null http://$address/ &
+		# a lookup of $((RANDOM)).phone.example, always from the same port: a connection from before the VPN
+		printf '\x12\x34\1\0\0\1\0\0\0\0\0\0\5%05d\5%.5s\7example\0\0\1\0\1' $RANDOM $name >&4
+		nslookup -type=a $n-$RANDOM.$name.example 192.168.1.1 &
+		echo $n >/tmp/leak/sent-$name
+	fi
+	read -r -t 0.01 -u 9
+done 2>/dev/null
