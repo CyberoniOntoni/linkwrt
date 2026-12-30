@@ -265,7 +265,8 @@ function install_file() {
 	const r = run_apk(`apk --timeout 15 add --allow-untrusted -- ${UPLOAD}`, 180);
 	if (!r.ok)
 		return { ...r, name: file.name };
-	return { ...r, name: file.name, version: file.version, copy: kept.has_room(size) && kept.keep_copy(file.name, file.hashes, UPLOAD) };
+	const print = file.hashes ?? kept.print_in_world(file.name);
+	return { ...r, name: file.name, version: file.version, copy: print != null && kept.has_room(size) && kept.keep_copy(file.name, print, UPLOAD) };
 }
 
 // What an upgrade does with the packages someone added.

@@ -1,0 +1,18 @@
+# Multi-WAN: a line that dropped for a moment is used again. The "disconnected"
+# event of mwan3 can run after the line is back. Then mwan3 leaves the line out of
+# its policies, while its tracker says "online", until the line drops once more.
+# Our firmware has this repair in mwan3track; this is for the mwan3 of OpenWrt.
+[ "$ACTION" = disconnected ] && [ -n "$INTERFACE" ] && [ -x /usr/sbin/mwan3 ] || exit 0
+(
+	# the tracker waits for this event before it looks at the line again
+	for _ in 1 2 3 4 5 6 7 8 9 10; do
+		sleep 3
+		[ "$(cat "/var/run/mwan3/iface_state/$INTERFACE" 2>/dev/null)" = offline ] || exit 0
+		[ "$(cat "/var/run/mwan3track/$INTERFACE/STATUS" 2>/dev/null)" = online ] || continue
+		. /lib/functions/network.sh
+		network_flush_cache
+		network_get_device device "$INTERFACE" && [ -n "$device" ] || continue
+		logger -t milkflint-mwan3 "$INTERFACE is back, and is used again"
+		exec env -i ACTION=connected INTERFACE="$INTERFACE" DEVICE="$device" /sbin/hotplug-call iface
+	done
+) </dev/null >/dev/null 2>&1 &
