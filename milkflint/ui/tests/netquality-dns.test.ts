@@ -26,7 +26,7 @@ test('a DNS program on the router (set up outside LinkWRT) is named after the pr
 
 test('notes under the DNS rows: encrypted servers asked over plain DNS, a program’s own cache', () => {
   const plain =
-    'Each DNS server is asked over plain DNS. Your encrypted lookups reach the same server. The score uses the first.';
+    'Each DNS server is asked over plain DNS. Your encrypted lookups reach the same server. One that takes only encrypted DNS is timed by how fast it accepts a connection. The score uses the first.';
   assert.deepEqual(dnsNotes(['one.one.one.one', 'dns.google']), [plain]);
   assert.deepEqual(dnsNotes(['one.one.one.one']), []);
   assert.deepEqual(dnsNotes(['192.0.2.53']), []);

@@ -41,8 +41,7 @@ if (st?.up != true || own == null || dev == null)
 
 // a router has an address in each of its networks, and must not listen on the internet port
 const others = ap ? n.other_networks(dump, dev) : {};
-const ETH_ARP = 0x0608; // ETH_P_ARP in network order
-const ear = length(others) ? socket.create(socket.AF_PACKET, socket.SOCK_RAW | socket.SOCK_NONBLOCK, ETH_ARP) : null;
+const ear = length(others) ? n.arp_socket(socket) : null;
 const heard = {}, network = {};
 // at most this many, whatever a device there sends
 const MOST = 512;
@@ -101,7 +100,7 @@ if (ear) {
 			for (let to in slice(all, i, i + AT_ONCE)) {
 				const frame = n.arp_question(mac, to);
 				if (frame)
-					ear.send(frame, 0, { family: socket.AF_PACKET, interface: ifname, protocol: ETH_ARP, address: 'ff:ff:ff:ff:ff:ff' });
+					ear.send(frame, 0, { family: socket.AF_PACKET, interface: ifname, protocol: n.ETH_ARP, address: 'ff:ff:ff:ff:ff:ff' });
 			}
 			hear(400);
 		}

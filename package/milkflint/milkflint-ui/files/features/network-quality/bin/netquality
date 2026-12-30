@@ -31,6 +31,14 @@ catch (e) {
 	// falls back to timing nslookup
 }
 
+let sock = null;
+try {
+	sock = require('socket');
+}
+catch (e) {
+	// an encrypted server without plain DNS has no time then
+}
+
 const DIR = '/tmp/milkflint';
 const STATE = DIR + '/netquality.json';
 const SAVED_STATE = '/etc/milkflint/netquality.json';
@@ -180,6 +188,42 @@ function dns_lookup(domain, server) {
 		ok = match(out, /Name:/) != null;
 	}
 	return ok ? now_ms() - t0 : null;
+}
+
+// Some encrypted servers do not answer plain DNS at all. Such a one is timed by how fast it takes a
+// connection. One that ever answered plain DNS is not: then no answer is a lost lookup.
+const answered = {}, encrypted_only = {};
+const PLAIN_AGAIN = 600;
+
+function connect_time(d) {
+	for (let port in d.ports) {
+		const t0 = now_ms();
+		const s = sock?.connect(d.addr, port, { socktype: sock.SOCK_STREAM }, 2000);
+		if (s) {
+			const ms = now_ms() - t0;
+			s.close();
+			return ms;
+		}
+	}
+	return null;
+}
+
+function dns_time(domain, d) {
+	if (d.addr == null)
+		return null;
+	if ((encrypted_only[d.key] ?? 0) <= time()) {
+		const ms = dns_lookup(domain, d.addr);
+		if (ms != null)
+			answered[d.key] = true;
+		if (ms != null || !d.ports || answered[d.key])
+			return ms;
+	}
+	const ms = connect_time(d);
+	if (ms != null)
+		encrypted_only[d.key] = time() + PLAIN_AGAIN;
+	else
+		delete encrypted_only[d.key];
+	return ms;
 }
 
 // a probe's values over a minute: [typical (median), worst, lost, rounds],
@@ -337,7 +381,7 @@ while (true) {
 		dns_servers: {}
 	};
 	for (let d in dns_ts)
-		sample.dns_servers[d.key] = (d.addr != null) ? dns_lookup(s.dns_domain, d.addr) : null;
+		sample.dns_servers[d.key] = dns_time(s.dns_domain, d);
 	// the first (main) server's: the score's, the log keeper's
 	sample.dns = sample.dns_servers[dns_ts[0].key];
 	// no answer: where lookups go may have changed (a DNS program removed),
