@@ -5,10 +5,16 @@
 import type { FeatureId } from '@/features/ids';
 import { niceCeil } from '@/components/charts/path';
 import { inSubnet, isWiredReachable, type Neighbor } from '@/lib/api/network';
+import type { RadioStatus } from '@/lib/api/wireless';
 import { formatBitrate, formatNumber, formatPercent } from '@/lib/format';
 import type { Sample as ProbeSample } from '../network-quality/api';
 import { possibleSamples, possibleTime } from '../network-quality/plausible';
 import { type ProbeSummary, summarize } from '../network-quality/score';
+
+/** As on Networks & Radios: a Wi-Fi uplink alone doesn't mean a network should be broadcasting. */
+export function radioOff(r: RadioStatus): boolean {
+  return !(r.interfaces ?? []).some((i) => (i.config?.mode ?? 'ap') === 'ap' && i.config?.disabled !== true);
+}
 
 /**
  * The larger of two measures of the same traffic. Hardware offload moves

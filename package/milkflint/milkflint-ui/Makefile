@@ -13,7 +13,7 @@ define Package/milkflint-ui
   CATEGORY:=LuCI
   TITLE:=LinkWRT web interface (dashboard and main settings)
   DEPENDS:=+luci-base +luci-theme-footstrap +rpcd +rpcd-mod-ucode +rpcd-mod-iwinfo +uhttpd +uhttpd-mod-ubus +uhttpd-mod-ucode \
-	+ucode +ucode-mod-fs +ucode-mod-uci +ucode-mod-resolv +ucode-mod-nl80211 +ucode-mod-socket +ucode-mod-rtnl +ucode-mod-uloop +ucode-mod-io +ethtool
+	+ucode +ucode-mod-fs +ucode-mod-uci +ucode-mod-resolv +ucode-mod-nl80211 +ucode-mod-socket +ucode-mod-rtnl +ucode-mod-uloop +ucode-mod-io +ucode-mod-digest +ethtool
 # wpad-mbedtls, usteer and mesh11sd are in targets/<board>/ of each router with Wi-Fi
   PKGARCH:=all
   # the account the dnsproxy for devices sent through a VPN runs as (feature
@@ -82,7 +82,7 @@ define Build/Compile
 endef
 
 # Core files, then each feature's router side by convention
-# (files/features/<id>/: rpcd.uc, acl.json, init, uci-defaults, preinit, cgi,
+# (files/features/<id>/: rpcd.uc, acl.json, init, uci-defaults, preinit, cgi, apk-hook,
 # bin/*, nftables.d/<position>/<chain>/*.nft for fw4's includes,
 # hotplug.d/<subsystem>/* for /etc/hotplug.d, rc.button/*, licenses/*:
 # the license texts of what the feature installs, served at /licenses/<id>/
@@ -91,11 +91,13 @@ endef
 # (80_mount_root), before anything in /etc/init.d. A cgi is served at
 # /cgi-bin/milkflint-<id>.
 define Package/milkflint-ui/install
-	$(INSTALL_DIR) $(1)/www/milkflint $(1)/www/cgi-bin $(1)/usr/share/rpcd/acl.d $(1)/usr/share/rpcd/ucode \
+	$(INSTALL_DIR) $(1)/www/linkwrt $(1)/www/milkflint $(1)/www/cgi-bin $(1)/usr/share/rpcd/acl.d $(1)/usr/share/rpcd/ucode \
 		$(1)/etc/uci-defaults $(1)/etc/init.d $(1)/usr/libexec/milkflint \
 		$(1)/etc/hotplug.d/ieee80211 $(1)/etc/hotplug.d/iface $(1)/etc/hotplug.d/net $(1)/lib/preinit \
 		$(1)/lib/upgrade/keep.d
-	$(CP) ./htdocs/* $(1)/www/milkflint/
+	$(CP) ./htdocs/* $(1)/www/linkwrt/
+	# the address until 4.0.1 sends people on, so their bookmarks keep working
+	$(INSTALL_DATA) ./files/old-address/* $(1)/www/milkflint/
 	$(INSTALL_DATA) ./files/milkflint.html $(1)/www/milkflint.html
 	# Install the redirect under a unique path, then replace luci-base's owned
 	# handler in postinst to avoid an opkg file ownership collision.
@@ -123,6 +125,7 @@ define Package/milkflint-ui/install
 		[ ! -f $$$$f/init ] || $(INSTALL_BIN) $$$$f/init $(1)/etc/init.d/milkflint-$$$$id; \
 		[ ! -f $$$$f/uci-defaults ] || $(INSTALL_BIN) $$$$f/uci-defaults $(1)/etc/uci-defaults/91-milkflint-$$$$id; \
 		[ ! -f $$$$f/upgrade.sh ] || $(INSTALL_DATA) $$$$f/upgrade.sh $(1)/lib/upgrade/milkflint-$$$$id.sh; \
+		[ ! -f $$$$f/apk-hook ] || { $(INSTALL_DIR) $(1)/lib/apk/commit_hooks.d && $(INSTALL_BIN) $$$$f/apk-hook $(1)/lib/apk/commit_hooks.d/milkflint-$$$$id; }; \
 		[ ! -f $$$$f/preinit ] || $(INSTALL_DATA) $$$$f/preinit $(1)/lib/preinit/81_milkflint-$$$$id; \
 		[ ! -f $$$$f/cgi ] || $(INSTALL_BIN) $$$$f/cgi $(1)/www/cgi-bin/milkflint-$$$$id; \
 		[ ! -d $$$$f/bin ] || $(INSTALL_BIN) $$$$f/bin/* $(1)/usr/libexec/milkflint/; \

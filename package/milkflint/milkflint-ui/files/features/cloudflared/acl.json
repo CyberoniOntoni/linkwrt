@@ -1,6 +1,6 @@
 {
 	"milkflint-cloudflared": {
-		"description": "Cloudflare Tunnel on or off, its token, its status, and installing its program",
+		"description": "Cloudflare Tunnel on or off, its token, its status, sign-in with Cloudflare Access, and installing its program",
 		"read": {
 			"ubus": {
 				"milkflint.cloudflared": [ "status" ]
@@ -8,7 +8,7 @@
 		},
 		"write": {
 			"ubus": {
-				"milkflint.cloudflared": [ "set_enabled", "set_token", "install" ]
+				"milkflint.cloudflared": [ "set_enabled", "set_token", "set_access", "set_access_settings", "install" ]
 			}
 		}
 	}

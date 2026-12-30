@@ -36,7 +36,7 @@ function aghPath(agh: AdGuardStatus | undefined, milkflint: readonly Section[]):
 }
 
 export interface ClientPageData extends ClientData {
-  profiles: ProfileStore;
+  profiles: ProfileStore | undefined;
 }
 
 export async function loadClient(): Promise<ClientPageData> {
@@ -178,6 +178,6 @@ export async function loadClient(): Promise<ClientPageData> {
       bypassDomains: bypassFromMeta.length > 0 ? bypassFromMeta : bypassFromDhcp,
     };
   }
-  const profiles = await ensureMigrated(data.form).catch((): ProfileStore => ({ active: undefined, profiles: [] }));
+  const profiles = await ensureMigrated(data.form).catch(() => undefined);
   return { ...data, profiles };
 }

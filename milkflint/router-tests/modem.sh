@@ -68,4 +68,7 @@ check "Stop using iPhones" "true" '@.ok'
 is "it stopped" "$(runs)" off
 sh /features/modem/uci-defaults
 again; check "and stays off after an upgrade" "off" '@.pairing'
+ucode -L '/usr/libexec/milkflint/*.uc' /tests/test-modem-info.uc || failed=1
+answer=$(ubus call milkflint.modem signal '{"device":"usb0"}' | tr -d '\n\t')
+is "a phone has no mobile network readings" "$answer" '{}'
 exit "$failed"

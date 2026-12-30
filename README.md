@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/REFFIXX/LinkWRT/releases"><img src="https://img.shields.io/badge/release-4.0.1-ffd866?style=flat-square&labelColor=0b1013" alt="Release 4.0.1"></a>
+  <a href="https://github.com/REFFIXX/LinkWRT/releases"><img src="https://img.shields.io/badge/release-4.0.3-ffd866?style=flat-square&labelColor=0b1013" alt="Release 4.0.3"></a>
   <img src="https://img.shields.io/badge/base-OpenWrt-66d9ef?style=flat-square&labelColor=0b1013" alt="Based on OpenWrt">
   <img src="https://img.shields.io/badge/kernel-6.18-ab9df2?style=flat-square&labelColor=0b1013" alt="Kernel 6.18">
   <img src="https://img.shields.io/badge/UI-LinkUI-a6e22e?style=flat-square&labelColor=0b1013" alt="With LinkUI">
@@ -49,7 +49,7 @@
 The `*` is the version. **Each file is for one router only.** Never put the file of one on another.
 
 > [!NOTE]
-> **LinkWRT 4.0.1** is out for all five routers. Download it for your [Flint 4](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.1-gl-be14000), [Flint 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.1-gl-mt6000), [Beryl AX](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.1-gl-mt3000), [Beryl 7](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.1-gl-mt3600be), or [Brume 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.1-gl-mt2500). [What is new](docs/RELEASE-4.0.1.md) · [What came with 4.0.0](docs/RELEASE-4.0.0.md).
+> **LinkWRT 4.0.3** is out for all five routers. Download it for your [Flint 4](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.3-gl-be14000), [Flint 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.3-gl-mt6000), [Beryl AX](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.3-gl-mt3000), [Beryl 7](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.3-gl-mt3600be), or [Brume 2](https://github.com/REFFIXX/LinkWRT/releases/tag/v4.0.3-gl-mt2500). [What is new](docs/RELEASE-4.0.3.md) · [What came with 4.0.0](docs/RELEASE-4.0.0.md).
 
 **Your router is not here, or you want to keep its firmware?** Then take only the UI: **[LinkUI](https://github.com/REFFIXX/LinkUI)**.
 

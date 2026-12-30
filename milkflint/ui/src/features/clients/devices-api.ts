@@ -34,6 +34,17 @@ export async function syncFirstSeen(seen: readonly string[]): Promise<FirstSeenS
   return toStore(r.devices);
 }
 
+/** The port of each wired device by MAC, with its link in bit/s. Empty when the router can't tell. */
+export async function getWiredPorts(): Promise<Map<string, { port: string; rate: number }>> {
+  const r = await call(
+    'milkflint.devices',
+    'ports',
+    {},
+    z.object({ devices: z.record(z.string(), z.object({ port: z.string(), speed: z.number() })) }),
+  ).catch(() => undefined);
+  return new Map(Object.entries(r?.devices ?? {}).map(([mac, l]) => [macKey(mac), { port: l.port, rate: l.speed * 1e6 }]));
+}
+
 /** Take offline devices off the list. Each comes back when it connects again. */
 export async function forgetDevices(macs: readonly string[]): Promise<void> {
   const r = await call(

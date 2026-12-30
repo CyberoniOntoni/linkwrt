@@ -144,10 +144,10 @@
   <g transform="translate(80, 255)">
     <rect x="0" y="0" width="168" height="40" rx="20" fill="#463D2B" stroke="#E6DB74" stroke-width="1.5"/>
     <circle class="status-dot" cx="22" cy="20" r="5" fill="#E6DB74"/>
-    <text x="36" y="25" font-family="ui-monospace, monospace" font-size="14" font-weight="600" fill="#E6DB74">In the making</text>
+    <text x="54" y="25" font-family="ui-monospace, monospace" font-size="14" font-weight="600" fill="#E6DB74">Out now</text>
 
     <rect x="180" y="0" width="112" height="40" rx="20" fill="#2A3439" stroke="#66D9EF" stroke-width="1.2"/>
-    <text x="236" y="25" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#66D9EF">6 Targets</text>
+    <text x="236" y="25" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#66D9EF">5 routers</text>
 
     <rect x="304" y="0" width="112" height="40" rx="20" fill="#2C352B" stroke="#A6E22E" stroke-width="1.2"/>
     <text x="360" y="25" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" fill="#A6E22E">LinkUI</text>

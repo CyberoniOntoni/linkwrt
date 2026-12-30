@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const HTDOCS = fileURLToPath(new URL('../../../package/milkflint/milkflint-ui/htdocs/', import.meta.url));
+const HTDOCS = fileURLToPath(new URL('../../../package/linkwrt/milkflint-ui/htdocs/', import.meta.url));
 const OUT = process.env.FORUM_SHOTS_OUT || path.join(process.cwd(), 'forum-shots');
 const PORT = Number(process.env.FORUM_SHOTS_PORT || 5299);
 const SESSION = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
@@ -994,7 +994,7 @@ function handle(object, method, params) {
   }
 
   if (key === 'file read') {
-    if (params.path === '/etc/crontabs/root') return ok({ data: '34 3,15 * * * /usr/libexec/milkflint/banip-action reload\n' });
+    if (params.path === '/etc/crontabs/root') return ok({ data: '34 3,15 * * * /usr/libexec/linkwrt/banip-action reload\n' });
     return ok({ data: '' });
   }
 
@@ -1158,8 +1158,8 @@ const server = http.createServer((req, res) => {
   }
 
   let urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
-  if (urlPath === '/' || urlPath === '/milkflint.html') urlPath = '/milkflint/index.html';
-  if (urlPath.startsWith('/milkflint/')) urlPath = urlPath.slice('/milkflint'.length);
+  if (urlPath === '/' || urlPath === '/milkflint.html') urlPath = '/linkwrt/index.html';
+  if (urlPath.startsWith('/linkwrt/')) urlPath = urlPath.slice('/linkwrt'.length);
   const file = path.join(HTDOCS, urlPath === '/' ? 'index.html' : urlPath);
   if (!file.startsWith(HTDOCS) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404);
@@ -1171,7 +1171,7 @@ const server = http.createServer((req, res) => {
 });
 
 await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
-console.log(`demo on http://127.0.0.1:${PORT}/milkflint/`);
+console.log(`demo on http://127.0.0.1:${PORT}/linkwrt/`);
 
 const browser = await chromium.launch({
   headless: true,
@@ -1224,7 +1224,7 @@ async function assertMonokai(page, scheme) {
 }
 
 async function shot(page, name, hash, { wait = 2500, fullPage = true, settle, scheme = 'light' } = {}) {
-  await page.goto(`http://127.0.0.1:${PORT}/milkflint/${hash}`, { waitUntil: 'networkidle' });
+  await page.goto(`http://127.0.0.1:${PORT}/linkwrt/${hash}`, { waitUntil: 'networkidle' });
   if (settle) await settle(page);
   await page.waitForTimeout(wait);
   await assertMonokai(page, scheme);
@@ -1266,11 +1266,11 @@ const shots = [];
 
 // --- Light Monokai milk (soft milk + pink / cyan / green) ---
 const light = await preparePage('light');
-await light.goto(`http://127.0.0.1:${PORT}/milkflint/#/dashboard`, { waitUntil: 'networkidle' });
+await light.goto(`http://127.0.0.1:${PORT}/linkwrt/#/dashboard`, { waitUntil: 'networkidle' });
 await light.waitForTimeout(2500);
 shots.push(await shot(light, 'milkflint4-0.5a-home-monokai.png', '#/dashboard', { wait: 3500, scheme: 'light' }));
 
-await light.goto(`http://127.0.0.1:${PORT}/milkflint/#/tuning`, { waitUntil: 'networkidle' });
+await light.goto(`http://127.0.0.1:${PORT}/linkwrt/#/tuning`, { waitUntil: 'networkidle' });
 await light.waitForTimeout(2000);
 await expandExpert(light, { scrollToMimo: true });
 await assertMonokai(light, 'light');
@@ -1297,7 +1297,7 @@ shots.push(await shot(light, 'milkflint4-0.5a-themes.png', '#/themes', { wait: 2
 // Light 4K hero
 const cinemaLight = await preparePage('light');
 await cinemaLight.setViewportSize({ width: 1920, height: 1080 });
-await cinemaLight.goto(`http://127.0.0.1:${PORT}/milkflint/#/dashboard`, { waitUntil: 'networkidle' });
+await cinemaLight.goto(`http://127.0.0.1:${PORT}/linkwrt/#/dashboard`, { waitUntil: 'networkidle' });
 await cinemaLight.waitForTimeout(3500);
 await assertMonokai(cinemaLight, 'light');
 const heroLight = path.join(OUT, 'milkflint4-0.5a-home-hero-4k.png');
@@ -1310,7 +1310,7 @@ await light.close();
 // --- Dark Monokai milk (charcoal + Monokai Pro pink / cyan / green) ---
 const dark = await preparePage('dark');
 shots.push(await shot(dark, 'milkflint4-0.5a-home-monokai-dark.png', '#/dashboard', { wait: 3500, scheme: 'dark' }));
-await dark.goto(`http://127.0.0.1:${PORT}/milkflint/#/tuning`, { waitUntil: 'networkidle' });
+await dark.goto(`http://127.0.0.1:${PORT}/linkwrt/#/tuning`, { waitUntil: 'networkidle' });
 await dark.waitForTimeout(2000);
 await expandExpert(dark, { scrollToMimo: true });
 await assertMonokai(dark, 'dark');
@@ -1336,7 +1336,7 @@ shots.push(await shot(dark, 'milkflint4-0.5a-themes-dark.png', '#/themes', { wai
 
 const cinemaDark = await preparePage('dark');
 await cinemaDark.setViewportSize({ width: 1920, height: 1080 });
-await cinemaDark.goto(`http://127.0.0.1:${PORT}/milkflint/#/dashboard`, { waitUntil: 'networkidle' });
+await cinemaDark.goto(`http://127.0.0.1:${PORT}/linkwrt/#/dashboard`, { waitUntil: 'networkidle' });
 await cinemaDark.waitForTimeout(3500);
 await assertMonokai(cinemaDark, 'dark');
 const heroDark = path.join(OUT, 'milkflint4-0.5a-home-hero-4k-dark.png');

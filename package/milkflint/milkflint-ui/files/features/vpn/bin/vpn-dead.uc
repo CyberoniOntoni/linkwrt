@@ -87,8 +87,12 @@ function add_rules() {
 		run(`ip rule add fwmark ${MARK} lookup main priority ${PRIORITY}`);
 	if (!rule_present('inet6'))
 		run(`ip -6 rule add fwmark ${MARK} lookup main priority ${PRIORITY}`);
-	writefile(FLAG, '1\n');
+	return rule_present('inet') && rule_present('inet6');
 }
+
+const switch_dns = (mode) => system(`/etc/init.d/milkflint-vpn dns ${mode}`) == 0;
+
+export const active = () => access(FLAG) && rule_present('inet') && rule_present('inet6');
 
 function del_rules() {
 	for (let i = 0; i < 64 && rule_present('inet'); i++)
@@ -169,26 +173,31 @@ export function check(wait) {
 			stale = is_stale();
 		}
 	}
-	if (!stale) {
+	const kill = kill_switch_on(c);
+	if (!stale || kill) {
+		// A reload keeps direct DNS until the timer can switch it back
+		// outside the init lock. The kill switch overrides it at start.
+		if (wait === false && !kill && active())
+			return 'direct';
+		if (wait !== false && (access(FLAG) || rule_present('inet')) && !switch_dns('provider') && !kill)
+			return 'direct';
 		del_rules();
-		if (wait !== false)
+		if (!stale && wait !== false)
 			revive();
-		return 'none';
-	}
-	if (kill_switch_on(c)) {
-		del_rules();
-		return 'block';
+		return stale ? 'block' : 'none';
 	}
 	if (wait === false)
 		return 'asked';
-	add_rules();
+	if (active())
+		return 'direct';
+	if (!add_rules() || !switch_dns('direct')) {
+		del_rules();
+		return 'asked';
+	}
+	writefile(FLAG, '1\n');
 	return 'direct';
 };
 
 export function clear() {
 	del_rules();
-};
-
-export function active() {
-	return access(FLAG) == true;
 };

@@ -76,14 +76,24 @@ function Address({ d }: { d: Device }): ReactElement {
 }
 
 function Speed({ d }: { d: Device }): ReactElement {
-  const shown = displaySpeed({ down: d.down, up: d.up, linkRate: d.wifi?.rate, formatBitrate });
+  const linkRate = d.wifi?.rate ?? d.wired?.rate;
+  const shown = displaySpeed({ down: d.down, up: d.up, linkRate, formatBitrate });
   if (shown === undefined) return <span className="text-muted-foreground">—</span>;
-  return (
+  const link = linkRate !== undefined && (
     <span
-      className={cn('whitespace-nowrap tabular', !shown.live && 'text-muted-foreground')}
-      title={shown.live ? 'Live Traffic' : 'Link rate'}
+      className="text-xs whitespace-nowrap text-muted-foreground tabular"
+      title={d.wired === undefined ? 'The speed of its Wi-Fi link' : 'The speed of its cable, or of the switch it is behind'}
     >
-      {shown.text}
+      Link {formatBitrate(linkRate)}
+    </span>
+  );
+  if (!shown.live) return <>{link}</>;
+  return (
+    <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2 md:flex-col md:items-end">
+      <span className="whitespace-nowrap tabular" title="What it uses now">
+        {shown.text}
+      </span>
+      {link}
     </span>
   );
 }
@@ -177,7 +187,10 @@ export function DevicesList({
               <Connection d={d} vlanLabels={vlanLabels} />
               {d.wifi !== undefined && <SignalReading dbm={d.wifi.signal} snr={d.wifi.snr} />}
             </span>
-            {(d.down !== undefined || d.up !== undefined || d.wifi?.rate !== undefined || d.wifi?.connected !== undefined) && (
+            {(d.down !== undefined ||
+              d.up !== undefined ||
+              (d.wifi?.rate ?? d.wired?.rate) !== undefined ||
+              d.wifi?.connected !== undefined) && (
               <span className="flex flex-wrap gap-x-4 pl-6.5 text-xs text-muted-foreground tabular">
                 <Speed d={d} />
                 {d.wifi?.connected !== undefined && <span>Connected {formatDuration(d.wifi.connected)}</span>}

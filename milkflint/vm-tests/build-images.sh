@@ -62,7 +62,9 @@ build() {
 
 # The release before this commit. Its image is built once, and then kept.
 here=$(git -C "$src" describe --tags --exact-match --match 'v*' HEAD 2>/dev/null || true)
-old=$(git -C "$src" describe --tags --abbrev=0 --match 'v*' "${here:-HEAD}${here:+^}" 2>/dev/null || true)
+# Not a tag of this same version: v4.0.1 next to v4.0.1-gl-mt6000 is no release before it.
+same=${here%%-gl-*}
+old=$(git -C "$src" describe --tags --abbrev=0 --match 'v*' ${same:+--exclude "$same" --exclude "$same-gl-*"} "${here:-HEAD}${here:+^}" 2>/dev/null || true)
 commit=$old
 # Before the first release here, the upgrade is from the last LinkWRT.
 if [ -z "$old" ]; then

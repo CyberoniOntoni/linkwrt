@@ -4,7 +4,7 @@
 
 admin-password       run.py sets the password; no more to keep
 burrow-vpn           needs an account at a VPN provider
-cloudflared          installs its program from the internet; milkflint/router-tests/cloudflared.sh
+cloudflared          installs its program from the internet; milkflint/router-tests/cloudflared.sh and cloudflare-access.sh
 dashboard            shows what others set
 dynamic-dns          needs a provider on the internet
 firewall             port-forwards, wifi-guest, and vpn-client test its rules

@@ -6,7 +6,7 @@
 // web interface. Shared code: bin/adguardhome.uc.
 'use strict';
 
-import { readfile, writefile, access, chmod, mkdir, unlink, lsdir, stat } from 'fs';
+import { readfile, writefile, access, chmod, mkdir, unlink, lsdir, stat, dirname } from 'fs';
 import { cursor } from 'uci';
 import * as agh from '/usr/libexec/milkflint/adguardhome.uc';
 import { lookups } from '/usr/libexec/milkflint/adguard-lookups.uc';
@@ -268,6 +268,11 @@ function set_enabled(on) {
 	}
 	const c = cursor();
 	c.set('adguardhome', 'config', 'enabled', on ? '1' : '0');
+	if (on && access('/usr/share/milkflint/addon')) {
+		// LinkUI: the package of OpenWrt looks in /etc/adguardhome, finds nothing there, and starts its setup wizard
+		c.set('adguardhome', 'config', 'config_file', agh.CONFIG);
+		c.set('adguardhome', 'config', 'work_dir', dirname(agh.CONFIG));
+	}
 	c.commit('adguardhome');
 	if (on) {
 		start_all();

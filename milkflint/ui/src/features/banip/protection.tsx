@@ -71,7 +71,7 @@ const KEYS: readonly OptionName[] = [
   'ban_countrysplit',
   'ban_asn',
   'ban_asnsplit',
-  // set in a list's row (urlhaus): the lists that need one
+  // set in a list's row (threatfox): the lists that need one
   'ban_authkey',
 ];
 

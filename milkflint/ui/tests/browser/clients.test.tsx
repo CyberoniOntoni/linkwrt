@@ -121,3 +121,27 @@ test('an access point gives out no addresses, so none is outside its network', a
   await expect.element(page.getByText(/the main router gives out the addresses/)).toBeVisible();
   await expect.element(page.getByText(/outside/)).not.toBeInTheDocument();
 });
+
+test('a wired device shows the speed of its link, and one on Wi-Fi both what it uses and its link', async () => {
+  const wifi = { band: '5 GHz', ssid: 'Home', signal: -50, snr: 40, rate: 1_200_000_000, connected: 60 } as Device['wifi'];
+  devices = [
+    device('02:00:00:00:00:01', 'nas', { online: true, ip: '192.168.1.20', wired: { port: 'lan2', rate: 2_500_000_000 } }),
+    device('02:00:00:00:00:02', 'phone', { online: true, ip: '192.168.1.21', wifi, down: 8_500_000, up: 104_000 }),
+    device('02:00:00:00:00:03', 'tv', { online: true, ip: '192.168.1.22' }),
+  ];
+  // the table and the list for a phone are both there, and one is hidden
+  const shown = (text: string): boolean =>
+    [...document.querySelectorAll('span')].some((e) => e.textContent.trim() === text && e.getClientRects().length > 0);
+  await page.viewport(1280, 800);
+  await render(
+    <TooltipProvider>
+      <ClientsPage />
+    </TooltipProvider>,
+  );
+  await expect.poll(() => shown('Link 2.5 Gbit/s')).toBe(true);
+  await expect.poll(() => shown('Link 1.2 Gbit/s')).toBe(true);
+  await expect.poll(() => shown('↓ 8.5 Mbit/s · ↑ 104 kbit/s')).toBe(true);
+  await page.viewport(375, 812);
+  await expect.poll(() => shown('Link 2.5 Gbit/s')).toBe(true);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
+});

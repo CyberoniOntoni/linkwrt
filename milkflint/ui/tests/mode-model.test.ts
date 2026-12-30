@@ -7,6 +7,7 @@ import {
   addressText,
   type ApForm,
   apAddress,
+  goingBack,
   initialForm,
   modeName,
   netmaskOf,
@@ -93,6 +94,23 @@ test('the form starts automatic, with the main router and its network size from 
 test('where to open LinkWRT afterwards: its fixed address, or unknown when the main router picks', () => {
   assert.equal(apAddress(fixed({ ipaddr: ' 192.168.0.2 ' })), '192.168.0.2');
   assert.equal(apAddress(fixed({ proto: 'dhcp' })), undefined);
+});
+
+test('no main router on the WAN port: the page warns, and says where LinkWRT goes back to', () => {
+  const up = { up: true, ipaddr: '192.168.0.57', prefix: 24, gateway: '192.168.0.1' };
+  const auto = fixed({ proto: 'dhcp', gateway: '' });
+  assert.deepEqual(goingBack(up, '192.168.1.1', auto), { missing: false, address: '192.168.1.1', clash: false });
+  for (const uplink of [null, undefined, { up: false }, { up: true, ipaddr: null }, { ...up, up: false }]) {
+    assert.equal(goingBack(uplink, '192.168.1.1', auto).missing, true);
+  }
+  // both routers at 192.168.1.1: after going back, neither opens reliably
+  const same = fixed({ ipaddr: '192.168.1.254', gateway: ' 192.168.1.1 ' });
+  assert.deepEqual(goingBack(null, '192.168.1.1/24', same), { missing: true, address: '192.168.1.1', clash: true });
+  assert.equal(goingBack(null, '192.168.8.1', same).clash, false);
+  assert.equal(goingBack({ ...up, gateway: '192.168.1.1' }, '192.168.1.1', auto).clash, true);
+  // a gateway filled in and then left for automatic doesn't count
+  assert.equal(goingBack(null, '192.168.1.1', { ...same, proto: 'dhcp' }).clash, false);
+  assert.deepEqual(goingBack(null, undefined, auto), { missing: true, address: undefined, clash: false });
 });
 
 test('an address with its prefix, as the page shows it', () => {

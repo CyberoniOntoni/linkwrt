@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * High-res LinkWRT 1.10 README screenshots (3200x2000 Monokai milk dark):
- * serves built package/milkflint/milkflint-ui/htdocs + rich ubus mock and
+ * serves built package/linkwrt/milkflint-ui/htdocs + rich ubus mock and
  * captures the 6 flagship 1.10 feature pages into milkflint/docs/readme/.
  *
  * Run from milkflint/ui:
@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
-const HTDOCS = fileURLToPath(new URL('../../../package/milkflint/milkflint-ui/htdocs/', import.meta.url));
+const HTDOCS = fileURLToPath(new URL('../../../package/linkwrt/milkflint-ui/htdocs/', import.meta.url));
 const OUT = fileURLToPath(new URL('../../docs/readme/', import.meta.url));
 const PORT = Number(process.env.README_SHOTS_PORT || 5399);
 const SESSION = '10a1b2c3d4e5f60718293a4b5c6d7e90';
@@ -1019,10 +1019,10 @@ const server = http.createServer((req, res) => {
   }
 
   let urlPath = (req.url || '/').split('?')[0];
-  if (urlPath === '/' || urlPath === '/milkflint' || urlPath === '/milkflint/') {
+  if (urlPath === '/' || urlPath === '/linkwrt' || urlPath === '/linkwrt/') {
     urlPath = '/index.html';
-  } else if (urlPath.startsWith('/milkflint/')) {
-    urlPath = urlPath.slice('/milkflint'.length);
+  } else if (urlPath.startsWith('/linkwrt/')) {
+    urlPath = urlPath.slice('/linkwrt'.length);
   }
   const filePath = path.join(HTDOCS, urlPath === '/' ? 'index.html' : urlPath);
   if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
@@ -1054,7 +1054,7 @@ page.on('response', (res) => {
 });
 
 async function openAndWait(hash, settleMs = 700) {
-  await page.goto(`http://127.0.0.1:${PORT}/milkflint/${hash}`, { waitUntil: 'networkidle' });
+  await page.goto(`http://127.0.0.1:${PORT}/linkwrt/${hash}`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(settleMs);
   const state = await page.evaluate(() => ({
     theme: document.documentElement.getAttribute('data-theme'),

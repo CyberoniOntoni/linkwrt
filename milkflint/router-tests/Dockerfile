@@ -14,8 +14,12 @@ FROM ${TARGETARCH} AS fast
 RUN mkdir -p /var/lock && apk update && apk add rpcd-mod-ucode blkid e2fsprogs exfat-mkfs
 
 # For run-plugins.sh: the ucode modules that the plugins import.
-FROM fast AS plugins
-RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-uloop ucode-mod-io ucode-mod-socket ucode-mod-resolv ucode-mod-nl80211 coreutils-stty
+FROM fast AS modules
+RUN apk add ucode-mod-fs ucode-mod-uci ucode-mod-ubus ucode-mod-uloop ucode-mod-io ucode-mod-socket ucode-mod-resolv ucode-mod-nl80211 ucode-mod-digest coreutils-stty
+
+# And what cloudflare-access.sh needs. Not in the network router: the check of a VPN server uses curl when it is there.
+FROM modules AS plugins
+RUN apk add uhttpd curl openssl-util
 
 # For run-disk.sh: also the servers that share the disk.
 FROM fast AS disk
@@ -23,7 +27,7 @@ RUN apk add losetup block-mount sfdisk blockdev dosfstools samba4-server samba4-
 CMD ["/sbin/init"]
 
 # For the tests in milkflint/ui/tests/router: network namespaces are the devices and the internet.
-FROM plugins AS network
+FROM modules AS network
 RUN apk add ip-full wireguard-tools mwan3
 # network-boot.sh installs the milkflint-ui package with its own Makefile, and all its services run.
 RUN apk add make bash coreutils-install ucode-mod-rtnl

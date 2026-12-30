@@ -5,6 +5,7 @@
 
 import { chmod, glob, lsdir, mkdir, readfile, readlink, stat } from 'fs';
 import { cursor } from 'uci';
+import { query } from '/usr/libexec/milkflint/modem-info.uc';
 
 const NET = '/sys/class/net';
 const USB = '/sys/bus/usb/devices';
@@ -83,6 +84,12 @@ function set_pairing(on) {
 
 return {
 	'milkflint.modem': {
+		signal: {
+			args: { device: '' },
+			call: function(req) {
+				return query(req.args.device);
+			}
+		},
 		status: {
 			call: function() {
 				return {

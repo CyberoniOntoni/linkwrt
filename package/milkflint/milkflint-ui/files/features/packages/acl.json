@@ -2,7 +2,7 @@
 	"milkflint-packages": {
 		"description": "LinkWRT web interface: safe native apk package manager",
 		"read": {
-			"ubus": { "milkflint.packages": [ "list", "search", "restore_status", "need_status" ] }
+			"ubus": { "milkflint.packages": [ "list", "search", "restore_status", "need_status", "need_there" ] }
 		},
 		"write": {
 			"cgi-io": [ "upload" ],

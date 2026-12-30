@@ -11,29 +11,25 @@ START=95
 STOP=06
 USE_PROCD=1
 
-TABLE=milkflint_vpn_dns
+extra_command dns "Update the VPN DNS forwarder"
 
 vpn_dns_args() {
 	ucode -e '
 		import * as v from "/usr/libexec/milkflint/vpn-dns.uc";
-		const args = v.dnsmasq_args();
+		const args = v.dnsmasq_args(null, ARGV[0] ? ARGV[0] == "direct" : null);
+		if (args && !v.apply_nft())
+			exit(1);
 		if (args)
 			print(join("\n", args), "\n");
-	' 2> /dev/null
-}
-
-apply_nft() {
-	ucode -e '
-		import * as v from "/usr/libexec/milkflint/vpn-dns.uc";
-		v.apply_nft();
-	' 2> /dev/null
+	' "$1" 2> /dev/null
 }
 
 clear_nft() {
-	nft delete table inet $TABLE 2> /dev/null
+	ucode -e 'import * as v from "/usr/libexec/milkflint/vpn-dns.uc"; if (!v.vpn_dns_servers()) v.clear_nft();' 2> /dev/null
 }
 
-dead_check() {
+service_started() {
+	[ ! -f /tmp/milkflint-vpn-fallthrough ] || wait_provider
 	ucode -e '
 		import * as d from "/usr/libexec/milkflint/vpn-dead.uc";
 		d.check(false);
@@ -68,12 +64,11 @@ boot() {
 	start
 }
 
-start_service() {
+start_dns() {
 	local args
-	if [ -x /usr/sbin/dnsmasq ] && grep -q '^adguardvpn:' /etc/passwd; then
-		args=$(vpn_dns_args)
-	fi
+	args=$(vpn_dns_args "$1") || { dns_failed=1; return 1; }
 	if [ -n "$args" ]; then
+		[ -x /usr/sbin/dnsmasq ] || { dns_failed=1; return 1; }
 		local IFS='
 '
 		procd_open_instance dns
@@ -84,10 +79,34 @@ start_service() {
 		procd_set_param respawn 3600 5 0
 		procd_set_param stderr 1
 		procd_close_instance
-		apply_nft
 	else
 		clear_nft
 	fi
+}
+
+dns() {
+	# rc_procd returns the result of sending the service to procd.
+	local dns_failed
+	service_running dead && rc_procd start_dns "$1" || return 1
+	[ -z "$dns_failed" ] || return 1
+	[ "$1" != provider ] || wait_provider
+}
+
+# On the way back, wait for the old process to stop asking the router
+# before letting the devices back into the tunnel.
+wait_provider() {
+	local pid i
+	for i in 1 2 3 4 5; do
+		pid=$(ubus call service list '{"name":"milkflint-vpn"}' | jsonfilter -e '@["milkflint-vpn"].instances.dns.pid')
+		[ -n "$pid" ] || return 0
+		tr '\0' '\n' < "/proc/$pid/cmdline" | grep -qx -- '--server=127.0.0.1#53' || return 0
+		sleep 0.1
+	done
+	return 1
+}
+
+start_service() {
+	start_dns || logger -t milkflint-vpn "Could not start VPN DNS"
 
 	# every 30s: fallthrough when the peer is dead and kill switch is off
 	procd_open_instance dead
@@ -95,7 +114,6 @@ start_service() {
 	procd_set_param respawn 3600 5 0
 	procd_set_param stderr 1
 	procd_close_instance
-	dead_check
 }
 
 service_stopped() {

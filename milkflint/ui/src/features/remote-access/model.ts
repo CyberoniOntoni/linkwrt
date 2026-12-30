@@ -8,7 +8,7 @@
 import { type Disguise, DISGUISE_FIELDS, disguiseConf, disguiseError, isDisguised } from '@/lib/api/amneziawg';
 import { intToIp, ipToInt } from '@/lib/api/network';
 import { type Owned, reconcile, type Wanted } from '@/lib/api/owned';
-import type { Section } from '@/lib/api/uci';
+import { bool, type Section } from '@/lib/api/uci';
 import { formatConf, isKey, joinEndpoint } from '@/lib/api/wireguard';
 import { splitAddresses } from '../dns/device-dns';
 import { addIntercept, interceptSection } from '../dns/intercept';
@@ -472,8 +472,16 @@ export function wanted(f: ServerForm, d: ServerData): Wanted[] {
   // the DNS page's: devices that ask another DNS server get the router's answer, as at home
   if (d.dnsIntercept) {
     const add = addIntercept(SERVER);
+    // turned off by a person under Port Forwards, while the server was on: it stays off
+    const now = d.present.firewall.find((s) => s['.name'] === interceptSection(SERVER));
+    const leftOff = d.form.enabled && now !== undefined && !bool(now, 'enabled', true);
     if (add.op === 'add')
-      w.push({ config: 'firewall', type: add.type, name: interceptSection(SERVER), values: { ...add.values, enabled } });
+      w.push({
+        config: 'firewall',
+        type: add.type,
+        name: interceptSection(SERVER),
+        values: { ...add.values, enabled: leftOff ? '0' : enabled },
+      });
   }
   const endpoint = f.endpoint.trim();
   if (endpoint !== '' || typedList(f.dns) !== undefined)

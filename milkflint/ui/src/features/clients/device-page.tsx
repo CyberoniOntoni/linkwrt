@@ -8,6 +8,7 @@ import { SignalReading } from '@/components/charts/signal-bars';
 import { explain } from '@/components/explain';
 import { Field } from '@/components/field';
 import { PageHeader } from '@/components/layout/page-header';
+import { NeedsPackage } from '@/components/needs-package';
 import { Answer, AnswerCell, Figure, GoLink } from '@/components/page-kit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,7 @@ import { useApply } from '@/hooks/use-apply';
 import { useLoad } from '@/hooks/use-load';
 import { type Change, getConfig } from '@/lib/api/uci';
 import { formatBitrate, formatBytes, formatDuration, formatNumber } from '@/lib/format';
+import { packagesThere } from '@/lib/packages-there';
 import { href } from '@/lib/router';
 import { errorMessage } from '@/lib/utils';
 import { fetchBlockedLog } from '../content-filtering/api';
@@ -38,6 +40,7 @@ type Save = ReturnType<typeof useApply>['apply'];
 
 function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Save }): ReactElement {
   const { data, error, reload } = useLoad(useCallback(() => getConfig('milkflint'), []));
+  const { data: there, reload: lookAgain } = useLoad(useCallback(() => packagesThere('speed-limit'), []));
   const [edit, setEdit] = useState<Limit>();
   const saved = data === undefined ? undefined : limitOf(data, mac);
   const form = edit ?? saved ?? { down: '', up: '' };
@@ -59,6 +62,14 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
         action={<Badge variant={limited ? 'info' : 'outline'}>{limited ? 'Limited' : 'No limit'}</Badge>}
       />
       <CardContent className="flex flex-col gap-4">
+        {there === false && (
+          <NeedsPackage
+            page="speed-limit"
+            name="Speed limits"
+            what="A small part of the kernel holds back one device, so that the others keep their speed."
+            onDone={lookAgain}
+          />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {(['down', 'up'] as const).map((way) => (
             <Field
@@ -79,7 +90,7 @@ function LimitCard({ mac, busy, apply }: { mac: string; busy: boolean; apply: Sa
                   className="tabular"
                   placeholder="No limit"
                   value={form[way]}
-                  disabled={saved === undefined}
+                  disabled={saved === undefined || there === false}
                   aria-invalid={errors[way] !== undefined}
                   onChange={(e) => {
                     setEdit({ ...form, [way]: e.target.value.trim() });
@@ -356,6 +367,11 @@ export function DevicePage({
                 <InfoRow label="Link speed">{wifi.rate === undefined ? '—' : formatBitrate(wifi.rate)}</InfoRow>
                 <InfoRow label="Connected for">{wifi.connected === undefined ? '—' : formatDuration(wifi.connected)}</InfoRow>
               </>
+            )}
+            {device.wired !== undefined && (
+              <InfoRow label="Link speed">
+                {formatBitrate(device.wired.rate)} on <span className="font-mono">{device.wired.port}</span>
+              </InfoRow>
             )}
             <InfoRow label="First seen">{formatFirstSeen(device.firstSeen) ?? 'Not recorded yet'}</InfoRow>
           </CardContent>

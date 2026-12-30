@@ -1,6 +1,8 @@
 import { ipToInt, isValidUnicastMac, normalizeMac, type NetworkDevice, type NetworkInterface } from '@/lib/api/network';
 import { bool, type Change, list, type Section, str } from '@/lib/api/uci';
+import type { RadioStatus } from '@/lib/api/wireless';
 import { factoryWan } from '@/lib/device';
+import { linkSpeed, speedText } from '../dashboard/ports';
 
 export type NetDevTab = 'devices' | 'interfaces';
 
@@ -13,6 +15,7 @@ export type DeviceKind = 'device' | 'bridge' | '8021q' | '8021ad' | 'macvlan';
 
 export interface DeviceRow {
   name: string;
+  label: string;
   uciSection: string | undefined;
   uciType: DeviceKind;
   ifname: string;
@@ -141,11 +144,20 @@ export function deviceKindLabel(kind: DeviceKind, devType?: string): string {
       return 'MACVLAN';
     case 'device':
     default:
+      if (devType === 'wifi') return 'Wi-Fi';
+      if (devType === 'wireguard') return 'WireGuard';
+      if (devType === 'amneziawg') return 'AmneziaWG';
       return devType === 'dsa' ? 'Switch port' : 'Ethernet';
   }
 }
 
-export function mergeDevices(sections: readonly Section[], live: Record<string, NetworkDevice>): DeviceRow[] {
+export function mergeDevices(
+  sections: readonly Section[],
+  live: Record<string, NetworkDevice>,
+  interfaces: readonly NetworkInterface[] = [],
+  wireless: Record<string, RadioStatus> = {},
+): DeviceRow[] {
+  const wifi = Object.values(wireless).flatMap((r) => r.interfaces ?? []);
   const byName = new Map<string, Section>();
   for (const s of sections) {
     if (s['.type'] !== 'device') continue;
@@ -160,12 +172,16 @@ export function mergeDevices(sections: readonly Section[], live: Record<string, 
     const sec = byName.get(name);
     const l = live[name];
     const kind = parseDeviceKind(str(sec, 'type') ?? l?.type);
+    const speed = linkSpeed(l?.speed);
+    const tunnel = interfaces.find((i) => (i.proto === 'wireguard' || i.proto === 'amneziawg') && i.l3_device === name);
+    const devType = wifi.some((i) => i.ifname === name) ? 'wifi' : (tunnel?.proto ?? l?.devtype);
     const ports = sec !== undefined ? list(sec, 'ports') : (l?.['bridge-members'] ?? []);
     const liveIpv6 = l?.ipv6;
     const uciIpv6 = str(sec, 'ipv6');
     const ipv6 = uciIpv6 === '1' ? true : uciIpv6 === '0' ? false : liveIpv6;
     rows.push({
       name,
+      label: deviceKindLabel(kind, devType),
       uciSection: sec?.['.name'],
       uciType: kind,
       ifname: str(sec, 'ifname') ?? '',
@@ -188,7 +204,7 @@ export function mergeDevices(sections: readonly Section[], live: Record<string, 
       configuredTxqueuelen: str(sec, 'txqueuelen') ?? '',
       up: l?.up === true,
       carrier: l?.carrier === true,
-      speed: l?.speed,
+      speed: speed === undefined ? undefined : speedText(speed.mbit) + (speed.half ? ', half duplex' : ''),
       rxBytes: l?.statistics?.rx_bytes ?? 0,
       txBytes: l?.statistics?.tx_bytes ?? 0,
       livePresent: l !== undefined,

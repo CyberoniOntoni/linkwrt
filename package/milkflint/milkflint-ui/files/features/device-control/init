@@ -29,7 +29,9 @@ service_triggers() {
 
 reload_service() {
 	if [ "$(uci -q get milkflint.mode.mode)" = ap ]; then
-		stop
+		# without an instance it ends. A stop would take its triggers away too, and it
+		# would not see that the router is a router again
+		start
 	elif /etc/init.d/milkflint-device-control running; then
 		procd_send_signal milkflint-device-control service HUP
 	else
