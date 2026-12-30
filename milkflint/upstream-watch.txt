@@ -32,6 +32,7 @@ security security-adguardhome AdguardTeam/AdGuardHome
 security security-dnsproxy AdguardTeam/dnsproxy
 security security-tailscale tailscale/tailscale
 security security-burrow Aladex/burrow
+security security-ndpi ntop/nDPI
 fixes fixes-dnsmasq openwrt/openwrt package/network/services/dnsmasq
 fixes fixes-dropbear openwrt/openwrt package/network/services/dropbear
 fixes fixes-odhcpd openwrt/openwrt package/network/services/odhcpd

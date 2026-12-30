@@ -1,0 +1,18 @@
+#!/bin/busybox sh
+B=/bin/busybox
+$B mount -t devtmpfs d /dev; $B mount -t proc p /proc
+$B mount -t 9p -o trans=virtio,version=9p2000.L,cache=loose,ro rootfs /n
+WORK=$($B sed 's/.*WORK=\([^ ]*\).*/\1/' /proc/cmdline)
+PART=$($B sed 's/.*PART=\([^ ]*\).*/\1/' /proc/cmdline)
+TTY=$($B sed 's/.*console=\([^ ]*\).*/\1/' /proc/cmdline)
+R=/n
+if [ "$TTY" = ttyAMA0 ]; then	# the arm64 user land, which sees this folder at the same place
+	R=/n$WORK/root
+	$B mount --bind $R $R; $B mount --bind /n$WORK $R$WORK
+fi
+$B mount -t proc p $R/proc; $B mount -t sysfs s $R/sys; $B mount -t devtmpfs d $R/dev
+$B mount -t tmpfs t $R/run
+$B ln -s /proc/self/fd $R/dev/fd; $B ln -s /proc/self/fd/0 $R/dev/stdin
+$B mkdir $R/run/netns
+$B chroot $R /bin/bash $WORK/tests/router.sh $WORK $PART </dev/null >/dev/$TTY 2>&1
+$B poweroff -f

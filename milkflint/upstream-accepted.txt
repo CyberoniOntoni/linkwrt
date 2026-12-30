@@ -80,6 +80,12 @@ security-dnsproxy GHSA-22v5-wrvc-p664,GHSA-4qjf-2hgm-92q6,GHSA-cccx-2r6r-m9r4,GH
 # Tailscale: old ones for Windows and FreeBSD, and one fixed in 1.32.3.
 security-tailscale GHSA-qccm-wmcq-pwr6,GHSA-vfgq-g5x8-g595,GHSA-vqp6-rc3h-83cp seen
 security-burrow - seen
+# nDPI (inside milkflint-apps), read against 6.1 on 30 December 2026. 4mj3, 4p5w, cjvm and mmp7
+# are fixed in 6.1. hp25 is fixed by our patch 020: its page says no release has it, but 6.1 does.
+# 3pvq is newer than 6.1. 4x7j only misses some DCE/RPC. 869m needs a packet of about 25 KB, and
+# the detector gets 4 KB of each. q2gg is in the CSV writer, which nothing here uses.
+# Faults in its readers often get no page there: patch 010 (CVE-2026-116744) has none.
+security-ndpi GHSA-3pvq-vj37-hfqg,GHSA-4mj3-qgj7-473f,GHSA-4p5w-xmgh-3wg5,GHSA-4x7j-8w5q-5f7w,GHSA-869m-7hjm-qqmx,GHSA-cjvm-pg5v-f378,GHSA-hp25-h2r7-vw5r,GHSA-mmp7-3vgp-v8mg,GHSA-q2gg-6j82-vwj5 seen
 # Burrow 0.5.1 is taken (feeds.conf.default). Seen, not taken: banIP 2.0.1-r6 (this tree has 2.0.1-r3).
 source-burrow 70f2e66f61 seen
 source-banip fc54c67dce seen
