@@ -25,6 +25,8 @@ check() {
 	want "and which device is on Wi-Fi" 'seen_as >/dev/null; seen_as laptop >/dev/null; seen=$(ubus -t 60 call milkflint.trafficflow snapshot "{}"); echo "laptop $(band $LAPTOP_MAC), home $(band $HOME_MAC)"; [ "$(band $LAPTOP_MAC)/$(band $HOME_MAC)" = 5g/lan ]'
 	kill "$ap"
 	is milkflint.datastats.apps 1
+	# LinkUI has no program that names them
+	! apk info -e milkui >/dev/null 2>&1 || return 0
 	want "applications are named" 'running milkflint-apps && nft list table inet milkflint_apps | grep -q "log group 77"'
 	want "a connection is offloaded after its first packets" '[ "$(uci -q get firewall.@defaults[0].flow_offloading_after)" = 16 ]'
 	want "the counter takes the names" 'grep -qa names.sock /proc/$(pidof nlbwmon)/cmdline && [ -S /var/run/milkflint-apps/names.sock ]'

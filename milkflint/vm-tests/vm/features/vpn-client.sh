@@ -81,6 +81,9 @@ check() {
 	want "and it works again" '[ "$(seen_as laptop)" = 10.77.0.2 ]' 90
 	# without the kill switch, only a server that is gone lets the laptop go around the VPN
 	uci set network.wg_out_kill.disabled=1
+	# a save of the page does this: a change of the network reloads the VPN service, and so the guard
+	/etc/init.d/milkflint-vpn reload
+	want "the guard lets go without the kill switch" '! nft list table inet milkflint_vpn_guard 2>/dev/null | grep -q "drop comment"' 20
 	tunnel 203.0.113.2:51820
 	want "a VPN that nobody used for a while is not taken for dead" '[ "$(seen_as laptop)" = 10.77.0.2 ]'
 	tunnel 203.0.113.9:51820
@@ -104,6 +107,7 @@ check() {
 	[ -z "$multi" ] || /etc/init.d/mwan3 enable
 	ip route del 198.51.100.9 proto static
 	uci revert network.wg_out_kill
+	/etc/init.d/milkflint-vpn reload
 	ifup wg_out
 	want "and back into the VPN" '[ "$(seen_as laptop)" = 10.77.0.2 ]' 90
 }

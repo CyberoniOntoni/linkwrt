@@ -124,7 +124,8 @@ jobs:
           mkdir -p feeds/packages/net/sqm-scripts/patches
           cp package/milkflint/patches/feeds-packages/sqm-scripts/*.patch \
             feeds/packages/net/sqm-scripts/patches/
-          # Only in the tree of a router that has it in its overlay (targets/).
+          # usteer: a hang when a Wi-Fi network goes away. A router with the overlay
+          # sqm-offload (targets/) has a second patch.
           if [ -d package/milkflint/patches/feeds-packages/usteer ]; then
             mkdir -p feeds/packages/net/usteer/patches
             cp package/milkflint/patches/feeds-packages/usteer/*.patch \

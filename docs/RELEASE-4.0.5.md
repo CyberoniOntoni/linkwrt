@@ -29,6 +29,7 @@ The last version of this year. Happy New Year, and thank you for all your report
 - **Mesh:** an access point shows the name of the main router, not only its address. (MilesTEG1, #108)
 - **The menu on a phone** opens without the keyboard over it. (SovsOgKartofler, #96)
 - **Internet over Wi-Fi:** the login check of a hotel works in more setups. (ABovsh, #85)
+- **Wi-Fi roaming:** the program that helps devices to move could hang, and then used a whole processor core until a restart. It happened when a Wi-Fi network went away at the wrong moment.
 - **Network Diagnostics** looks at the line that carries the internet, not only at the WAN port. (ABovsh, #88)
 - **LAN** shows the router's address when it is stored as a list. (ABovsh, #89)
 
